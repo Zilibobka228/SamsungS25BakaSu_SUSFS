@@ -1,6 +1,8 @@
 <div align="center">
 
-<img src="https://avatars.githubusercontent.com/u/155476166?v=4" width="104" height="104" alt="Project maintainer avatar" />
+<img src="assets/banner.svg" width="100%" alt="BakaSU SUSFS — Samsung Galaxy S25 project banner" />
+
+<img src="https://avatars.githubusercontent.com/u/155476166?v=4" width="88" height="88" alt="Project maintainer avatar" />
 
 # BakaSU SUSFS
 
