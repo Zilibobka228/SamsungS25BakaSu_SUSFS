@@ -1,4 +1,23 @@
-# BakaSu SUSFS — Samsung Galaxy S25
+<div align="center">
+
+<img src="https://avatars.githubusercontent.com/u/155476166?v=4" width="104" height="104" alt="Project maintainer avatar" />
+
+# BakaSU SUSFS
+
+### Samsung Galaxy S25 · SM-S931B
+
+**Custom kernel build configuration for One UI 8 / Android 16**
+
+[![Device](https://img.shields.io/badge/Device-Galaxy%20S25-1428A0?style=flat-square&logo=samsung&logoColor=white)](https://www.samsung.com/)
+[![Android](https://img.shields.io/badge/Android-16-3DDC84?style=flat-square&logo=android&logoColor=white)](https://www.android.com/)
+[![Kernel](https://img.shields.io/badge/Kernel-6.6.77-333333?style=flat-square&logo=linux&logoColor=white)](https://kernel.org/)
+[![Build](https://img.shields.io/badge/Build-Bazel-4285F4?style=flat-square&logo=bazel&logoColor=white)](https://bazel.build/)
+
+[Build guide](#building) · [Integrations](#integrations-and-patches) · [Diagnostics](#build-diagnostics) · [Credits](#credits)
+
+</div>
+
+---
 
 Custom kernel build configuration for the **Samsung Galaxy S25 (SM-S931B)**, targeting **One UI 8 / Android 16**.
 
