@@ -24,51 +24,23 @@ runs:
           BUILD_ENV+=("LTO=$BUILD_LTO")
         fi
 
-        if [[ "$BRANCH" == SM-A055* || "$BRANCH" == SM-X926B* || "$BRANCH" == SM-A146P* ]]; then
-          test -f build_kernel.sh
-          chmod +x build_kernel.sh
-          sed -i '1a set -eo pipefail' build_kernel.sh
-          env "${BUILD_ENV[@]}" ./build_kernel.sh
-        elif [[ "$BRANCH" == SM-S926* ]]; then
-          tools/bazel build --nocheck_bzl_visibility --config=stamp --sandbox_debug --verbose_failures --debug_make_verbosity=I "${BAZEL_ARGS[@]}" //projects/s5e9945:s5e9945_user
-        elif [[ "$BRANCH" == SM-A556* ]]; then
-          tools/bazel build --nocheck_bzl_visibility --config=stamp --sandbox_debug --verbose_failures --debug_make_verbosity=I "${BAZEL_ARGS[@]}" //projects/s5e8845:s5e8845_user
-        elif [[ "$BRANCH" == SM-A566* ]]; then
-          ln -sfn "$PWD/kernel-6.6" common
-          tools/bazel build --config=stamp --config=mx8855_user //exynos/device/mx/mx8855:mx8855
-        elif [[ "$BRANCH" == SM-S938B* ]]; then
-          sed -i '/drivers\/net\/usb\/smsc75xx\.ko/d;/drivers\/net\/usb\/smsc95xx\.ko/d' kernel_platform/common/modules.bzl
-          test -f build_kernel_GKI.sh
-          chmod +x build_kernel_GKI.sh
-          sed -i '1a set -eo pipefail' build_kernel_GKI.sh
-          env "${BUILD_ENV[@]}" ./build_kernel_GKI.sh
-        elif [[ "$BRANCH" == "SM-S931B-Oneui8" ]]; then
+        if [[ "$BRANCH" == "SM-S931B-Oneui8" ]]; then
           test -f build_kernel_GKI.sh
           chmod +x build_kernel_GKI.sh
           sed -i '1a set -eo pipefail' build_kernel_GKI.sh
 
-          # Match WildKernels' Samsung flow: the wrapper can return non-zero
-          # for non-fatal KMI/output-copy diagnostics after Bazel has built
-          # the Image. Do not let that wrapper status block packaging.
-          # The AnyKernel3 preparation step is the authoritative gate: it
-          # must locate a non-empty Image, otherwise packaging still fails.
+          # The Samsung wrapper can return non-zero for non-fatal KMI/output-copy
+          # diagnostics after Bazel has built the Image. AnyKernel3 preparation
+          # remains the authoritative non-empty Image validation gate.
           if ! env "${BUILD_ENV[@]}" ./build_kernel_GKI.sh; then
-            echo "::warning::Samsung build wrapper returned non-zero; continuing to the S25 Image discovery/validation step, as in WildKernels Samsung."
+            echo "::warning::Samsung build wrapper returned non-zero; continuing to S25 Image discovery/validation."
           fi
 
           if [[ -f build.log ]] && grep -Eq 'KMI or sublevel mismatch|Unrecognized kernel release' build.log; then
-            echo "::warning::KMI mismatch diagnostic is non-fatal for S25 Image packaging; the diagnostic remains visible above."
+            echo "::warning::KMI mismatch diagnostic is non-fatal for S25 Image packaging."
           fi
-        elif [[ "$KERNEL_VER" == 6.* ]]; then
-          test -f build_kernel_GKI.sh
-          chmod +x build_kernel_GKI.sh
-          sed -i '1a set -eo pipefail' build_kernel_GKI.sh
-          env "${BUILD_ENV[@]}" ./build_kernel_GKI.sh
-        elif [[ -d kernel_platform ]]; then
-          cd kernel_platform
-          tools/bazel build "${BAZEL_ARGS[@]}" //common:kernel_aarch64
         else
-          echo "::error::No supported Bazel build entry point found for $BRANCH"
+          echo "::error::Unsupported device branch for this S25-only repository: $BRANCH"
           exit 1
         fi
 
