@@ -1,5 +1,5 @@
 name: add configs
-description: add configs and disabling securities
+description: enable S25 filesystem and BakaSU symbol lookup configs
 
 runs:
  using: composite
