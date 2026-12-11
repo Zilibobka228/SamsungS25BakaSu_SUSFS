@@ -4,174 +4,27 @@ description: get kernel version before cloning
 runs:
   using: composite
   steps:
-    - name: Locate and extract kernel version
-      if: ${{ !contains(env.BRANCH, 'LOS') }}
+    - name: Locate and extract S25 kernel version
       shell: bash
       run: |
+        set -euo pipefail
         source "$GITHUB_WORKSPACE/.github/config/versions.env"
         REPO="WildKernels/Samsung_Kernels"
-        SOURCE_REF="$BRANCH"
-        if [[ "$BRANCH" == "$SAMSUNG_KERNEL_BRANCH" ]]; then
-          # Version discovery must follow the configured branch. The actual
-          # source checkout resolves and records the exact latest commit later.
-          SOURCE_REF="$SAMSUNG_KERNEL_BRANCH"
-          echo "Resolving kernel version from Samsung branch $SOURCE_REF"
-        fi
+        SOURCE_REF="$SAMSUNG_KERNEL_BRANCH"
+        echo "Resolving kernel version from Samsung branch $SOURCE_REF"
 
-        echo "Searching for kernel Makefile at $SOURCE_REF"
+        MAKEFILE_PATH="kernel_platform/common/Makefile"
+        RAW_URL="https://raw.githubusercontent.com/$REPO/$SOURCE_REF/$MAKEFILE_PATH"
+        MAKEFILE_CONTENT="$(curl -fsSL "$RAW_URL")"
 
-        POSSIBLE_MAKEFILES=(
-          "kernel_platform/common/Makefile"
-          "kernel/Makefile"
-          "kernel-6.6/Makefile"
-          "kernel-6.1/Makefile"
-          "kernel-5.10/Makefile"
-          "Makefile"
-        )
-
-        MAKEFILE_PATH=""
-        MAKEFILE_CONTENT=""
-
-        for file in "${POSSIBLE_MAKEFILES[@]}"; do
-          RAW_URL="https://raw.githubusercontent.com/$REPO/$SOURCE_REF/$file"
-
-          echo "Checking: $file"
-
-          CONTENT=$(curl -fsSL "$RAW_URL" || true)
-
-          if echo "$CONTENT" | grep -E '^VERSION[[:space:]]*=' >/dev/null; then
-            MAKEFILE_PATH="$file"
-            MAKEFILE_CONTENT="$CONTENT"
-            break
-          fi
-        done
-
-        if [ -z "$MAKEFILE_PATH" ]; then
-          echo "::error::Could not find kernel Makefile"
+        VERSION="$(echo "$MAKEFILE_CONTENT" | awk -F= '/^VERSION[[:space:]]*=/ {gsub(/[[:space:]]/, "", $2); print $2; exit}')"
+        PATCHLEVEL="$(echo "$MAKEFILE_CONTENT" | awk -F= '/^PATCHLEVEL[[:space:]]*=/ {gsub(/[[:space:]]/, "", $2); print $2; exit}')"
+        [[ "$VERSION" == "6" && "$PATCHLEVEL" == "6" ]] || {
+          echo "::error::SM-S931B One UI 8 requires kernel 6.6; found ${VERSION:-unknown}.${PATCHLEVEL:-unknown}."
           exit 1
-        fi
+        }
 
-        echo "Found kernel Makefile: $MAKEFILE_PATH"
-
-        VERSION=$(echo "$MAKEFILE_CONTENT" | grep -E '^VERSION[[:space:]]*=' | awk '{print $3}' | head -n1)
-        PATCHLEVEL=$(echo "$MAKEFILE_CONTENT" | grep -E '^PATCHLEVEL[[:space:]]*=' | awk '{print $3}' | head -n1)
-
-        if [ -z "$VERSION" ] || [ -z "$PATCHLEVEL" ]; then
-          echo "::error::Could not extract kernel version from $MAKEFILE_PATH"
-          exit 1
-        fi
-
-        KERNEL_VERSION="$VERSION.$PATCHLEVEL"
-
-        case "$KERNEL_VERSION" in
-          5.10)
-            ANDROID_VERSION="android12"
-            ;;
-          5.15)
-            ANDROID_VERSION="android13"
-            ;;
-          6.1)
-            ANDROID_VERSION="android14"
-            ;;
-          6.6)
-            ANDROID_VERSION="android15"
-            ;;
-          *)
-            ANDROID_VERSION="unknown"
-            ;;
-        esac
-
-        echo "Android: $ANDROID_VERSION"
-        echo "Kernel: $KERNEL_VERSION"
-
-        echo "ANDROID_VER=$ANDROID_VERSION" >> "$GITHUB_ENV"
-        echo "KERNEL_VER=$KERNEL_VERSION" >> "$GITHUB_ENV"
-
-    - name: Locate and extract kernel version
-      if: ${{ contains(env.BRANCH, 'LOS') }}
-      shell: bash
-      run: |
-        if [[ $BRANCH == *24.0 ]]; then
-         LOSBRANCH="lineage-24.0"
-         CLANG_VER="clang-r614150"
-        elif [[ $BRANCH == *23.2 ]]; then
-         LOSBRANCH="lineage-23.2"
-        fi
-       
-        if [[ $BRANCH == SM-S711B-LOS* ]]; then
-         repo="https://github.com/LineageOS/android_kernel_samsung_s5e9925.git"
-         REPO="LineageOS/android_kernel_samsung_s5e9925"
-        elif [[ $BRANCH == SM-S928B-LOS* ]]; then
-         repo="https://github.com/Exynoobs/android_kernel_samsung_sm8650.git"
-         REPO="Exynoobs/android_kernel_samsung_sm8650"
-        elif [[ $BRANCH == SM-A556X-LOS* ]]; then
-         repo="https://github.com/LineageOS/android_kernel_samsung_a55x.git"
-         REPO="LineageOS/android_kernel_samsung_a55x"
-        fi
-        
-        echo "Searching for kernel Makefile on branch $BRANCH"
-
-        POSSIBLE_MAKEFILES=(
-          "Makefile"
-        )
-
-        MAKEFILE_PATH=""
-        MAKEFILE_CONTENT=""
-
-        for file in "${POSSIBLE_MAKEFILES[@]}"; do
-          RAW_URL="https://raw.githubusercontent.com/$REPO/$LOSBRANCH/$file"
-
-          echo "Checking: $file"
-
-          CONTENT=$(curl -fsSL "$RAW_URL" || true)
-
-          if echo "$CONTENT" | grep -E '^VERSION[[:space:]]*=' >/dev/null; then
-            MAKEFILE_PATH="$file"
-            MAKEFILE_CONTENT="$CONTENT"
-            break
-          fi
-        done
-
-        if [ -z "$MAKEFILE_PATH" ]; then
-          echo "::error::Could not find kernel Makefile"
-          exit 1
-        fi
-
-        echo "Found kernel Makefile: $MAKEFILE_PATH"
-
-        VERSION=$(echo "$MAKEFILE_CONTENT" | grep -E '^VERSION[[:space:]]*=' | awk '{print $3}' | head -n1)
-        PATCHLEVEL=$(echo "$MAKEFILE_CONTENT" | grep -E '^PATCHLEVEL[[:space:]]*=' | awk '{print $3}' | head -n1)
-
-        if [ -z "$VERSION" ] || [ -z "$PATCHLEVEL" ]; then
-          echo "::error::Could not extract kernel version from $MAKEFILE_PATH"
-          exit 1
-        fi
-
-        KERNEL_VERSION="$VERSION.$PATCHLEVEL"
-
-        case "$KERNEL_VERSION" in
-          5.10)
-            ANDROID_VERSION="android12"
-            ;;
-          5.15)
-            ANDROID_VERSION="android13"
-            ;;
-          6.1)
-            ANDROID_VERSION="android14"
-            ;;
-          6.6)
-            ANDROID_VERSION="android15"
-            ;;
-          *)
-            ANDROID_VERSION="unknown"
-            ;;
-        esac
-
-        echo "Android: $ANDROID_VERSION"
-        echo "Kernel: $KERNEL_VERSION"
-
-        echo "ANDROID_VER=$ANDROID_VERSION" >> "$GITHUB_ENV"
-        echo "KERNEL_VER=$KERNEL_VERSION" >> "$GITHUB_ENV"
-        echo "LOSBRANCH=$LOSBRANCH" >> "$GITHUB_ENV"
-        echo "CLANG_VER=$CLANG_VER" >> $GITHUB_ENV
-        echo "REPO=$repo" >> $GITHUB_ENV
+        echo "Android: android15"
+        echo "Kernel: 6.6"
+        echo "ANDROID_VER=android15" >> "$GITHUB_ENV"
+        echo "KERNEL_VER=6.6" >> "$GITHUB_ENV"
