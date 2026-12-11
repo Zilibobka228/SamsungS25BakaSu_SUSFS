@@ -34,48 +34,11 @@ runs:
      
      echo "COMMON=$COMMON" >> $GITHUB_ENV
     
-  - name: set defconfig variable
-    if: ${{ !contains(env.BRANCH, 'LOS') }}
+  - name: set S25 GKI defconfig variable
     shell: bash
     run: |
-     if [[ $BRANCH == SM-A546B* ]]; then
-       GKI_DEFCONFIG="$COMMON/arch/arm64/configs/s5e8835-a54xnaxx_defconfig"
-     elif [[ $BRANCH == SM-A546E* ]]; then
-       GKI_DEFCONFIG="$COMMON/arch/arm64/configs/s5e8835-a54xnsxx_defconfig"
-     elif [[ "$BRANCH" == "SM-M146B-Oneui7" ]]; then
-       GKI_DEFCONFIG="$COMMON/arch/arm64/configs/s5e8535-m14xnsxx_defconfig"
-     elif [[ "$BRANCH" == "SM-S908B-Oneui8" ]]; then
-       GKI_DEFCONFIG="$COMMON/arch/arm64/configs/s5e9925-b0sxxx_defconfig"
-     elif [[ $BRANCH == SM-X610* ]]; then
-      GKI_DEFCONFIG="$COMMON/arch/arm64/configs/s5e8835-gts9fepwifixx_defconfig"
-     elif [[ "$BRANCH" == "SM-A166B-Oneui7" ]]; then
-      GKI_DEFCONFIG="$COMMON/arch/arm64/configs/s5e8535-a16xxx_defconfig"
-     elif [[ $BRANCH == SM-A356E* ]]; then
-      GKI_DEFCONFIG="$COMMON/arch/arm64/configs/s5e8835-a35xjvxx_defconfig"
-     elif [[ $BRANCH == SM-S711B-O* ]]; then
-      GKI_DEFCONFIG="$COMMON/arch/arm64/configs/s5e9925-r11sksx_defconfig"
-     else
-       GKI_DEFCONFIG="$COMMON/arch/arm64/configs/gki_defconfig"
-     fi
-     echo "GKI_DEFCONFIG=$GKI_DEFCONFIG" >> $GITHUB_ENV
-
-  - name: set defconfig variable
-    if: ${{ contains(env.BRANCH, 'LOS') }}
-    shell: bash
-    run: |
-      if [[ $BRANCH == SM-S711B-L* ]]; then
-       GKI_DEFCONFIG="$COMMON/arch/arm64/configs/s5e9925_defconfig"
-       VARIANT_CONFIG="$COMMON/arch/arm64/configs/r11s.config"
-       CONFIGS=(s5e9925_defconfig r11s.config)
-       echo "VARIANT_CONFIG=$VARIANT_CONFIG" >> $GITHUB_ENV
-      elif [[ $BRANCH == SM-S928B-L* ]]; then
-       GKI_DEFCONFIG="$COMMON/arch/arm64/configs/gki_defconfig"
-       CONFIGS=(gki_defconfig oem/e3q_defconfig vendor/pineapple_GKI.config)
-      elif [[ $BRANCH == SM-A556X-L* ]]; then
-       GKI_DEFCONFIG="$COMMON/arch/arm64/configs/a55x_defconfig"
-       CONFIGS=(a55x_defconfig)
-      fi
-
-      echo "GKI_DEFCONFIG=$GKI_DEFCONFIG" >> $GITHUB_ENV
-      echo "CONFIG_ARRAY=${CONFIGS[*]}" >> $GITHUB_ENV
-      
+     set -euo pipefail
+     [[ "$BRANCH" == "SM-S931B-Oneui8" ]] || { echo "::error::Unsupported device branch: $BRANCH"; exit 1; }
+     GKI_DEFCONFIG="$COMMON/arch/arm64/configs/gki_defconfig"
+     test -f "$GKI_DEFCONFIG"
+     echo "GKI_DEFCONFIG=$GKI_DEFCONFIG" >> "$GITHUB_ENV"
