@@ -18,21 +18,9 @@ runs:
     shell: bash
     run: |
      cd "$CONFIG"
-     if [[ -d arch ]]; then
-      COMMON="$(pwd)"
-     elif [[ -d kernel_platform/common ]]; then
-      COMMON="$(pwd)/kernel_platform/common"
-     elif [[ -d kernel-6.6 ]]; then
-      COMMON="$(pwd)/kernel-6.6"
-     elif [[ -d kernel-6.1 ]]; then
-      COMMON="$(pwd)/kernel-6.1"
-     elif [[ -d kernel-5.10 ]]; then
-      COMMON="$(pwd)/kernel-5.10"
-     elif [[ -d kernel ]]; then
-      COMMON="$(pwd)/kernel"
-     fi
-     
-     echo "COMMON=$COMMON" >> $GITHUB_ENV
+     COMMON="$(pwd)/kernel_platform/common"
+     test -d "$COMMON"
+     echo "COMMON=$COMMON" >> "$GITHUB_ENV"
     
   - name: set S25 GKI defconfig variable
     shell: bash
