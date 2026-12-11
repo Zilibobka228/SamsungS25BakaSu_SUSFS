@@ -38,11 +38,7 @@ runs:
       run: |
         set -euo pipefail
         cd "$CONFIG"
-        if [[ "$BRANCH" == SM-A055* || "$BRANCH" == SM-X926* || "$BRANCH" == "SM-A075M-Oneui7" ]]; then
-          target_name="Image.gz"
-        else
-          target_name="Image"
-        fi
+        target_name="Image"
 
         KERNEL_IMAGE=""
         # Bazel's S25 output is under kernel_platform/bazel-cache rather than
