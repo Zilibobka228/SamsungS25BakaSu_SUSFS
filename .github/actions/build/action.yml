@@ -67,27 +67,7 @@ runs:
           chmod +x build_kernel.sh
           sed -i '1a set -eo pipefail' build_kernel.sh
           env "${BUILD_ENV[@]}" ./build_kernel.sh
-        elif [[ "$BRANCH" == *LOS* ]]; then
-          read -r -a CONFIGS <<< "$CONFIG_ARRAY"
-          test "${#CONFIGS[@]}" -gt 0
-          TOOLCHAIN_DIR="${TOOLCHAIN_DIR:-$PWD/toolchain/clang/host/linux-x86/aosp-clang/$CLANG_VER}"
-          OUT_DIR="${OUT_DIR:-$PWD/out}"
-          JOBS="${JOBS:-$(nproc)}"
-          export ARCH=arm64 SUBARCH=arm64 LLVM=1 LLVM_IAS=1
-          export CLANG_TRIPLE=aarch64-linux-gnu CROSS_COMPILE=aarch64-linux-gnu
-          export PATH="$TOOLCHAIN_DIR/bin:$PATH" CC=clang
-          mkdir -p "$OUT_DIR"
-          sudo apt-get install -y libelf-dev libssl-dev bc bison flex dwarves
-          make O="$OUT_DIR" ARCH=arm64 "${CONFIGS[0]}"
-          if (( ${#CONFIGS[@]} > 1 )); then
-            FRAGMENTS=()
-            for config in "${CONFIGS[@]:1}"; do
-              FRAGMENTS+=("arch/arm64/configs/$config")
-            done
-            "$PWD/scripts/kconfig/merge_config.sh" -O "$OUT_DIR" -m "$OUT_DIR/.config" "${FRAGMENTS[@]}"
-            make O="$OUT_DIR" ARCH=arm64 olddefconfig
-          fi
-          make O="$OUT_DIR" ARCH=arm64 -j"$JOBS" Image
+
         else
           echo "::error::No supported Make build entry point found for $BRANCH"
           exit 1
