@@ -45,37 +45,11 @@ runs:
         cp "$SUSFS_PATCH" ./
 
     - name: Prepare Samsung source for SUSFS
-      if: ${{ !contains(env.BRANCH, 'LOS') }}
       shell: bash
       run: |
         set -euo pipefail
         cd "$COMMON"
         sed -i '/#ifdef CONFIG_SECURITY_DEFEX/,/^#endif/d' fs/open.c
-        if [[ "$KERNEL_VER" == "6.1" || "$KERNEL_VER" == "5.15" ]]; then
-          sed -i '/#include "internal.h"/a #include <trace/hooks/blk.h>' fs/namespace.c
-          sed -i '/copy_flags = CL_COPY_UNBINDABLE | CL_EXPIRE;/,/#endif/ {
-            /#ifdef CONFIG_KDP_NS/,/#endif/ {
-              /#else/,/#endif/!d
-              /#else/d
-              /#endif/d
-            }
-          }' fs/namespace.c
-        fi
-
-    - name: Prepare LineageOS source for SUSFS
-      if: ${{ contains(env.BRANCH, 'LOS') }}
-      shell: bash
-      run: |
-        set -euo pipefail
-        cd "$COMMON"
-        if [[ "$BRANCH" == SM-S711B-LOS* ]]; then
-          sed -i '/#include <linux\/fslog.h>/d; /#include <linux\/security.h>/a #include <linux/fslog.h>' fs/namespace.c
-          sed -i '/#include <linux\/cn_proc.h>/d; /#include <linux\/slab.h>/a #include <linux/cn_proc.h>' fs/proc/base.c
-        elif [[ "$BRANCH" == SM-A556X-LOS* ]]; then
-          sed -i '/#include <linux\/fslog.h>/d; /#include <linux\/security.h>/a #include <linux/fslog.h>' fs/namespace.c
-          sed -i '/#include <linux\/delay.h>/d; /#include <linux\/security.h>/a #include <linux/delay.h>' fs/namespace.c
-          sed -i '/#include <linux\/task_integrity.h>/d; /#include <linux\/security.h>/a #include <linux/task_integrity.h>' fs/proc/base.c
-        fi
 
     - name: Apply SUSFS core and device patches strictly
       shell: bash
@@ -125,13 +99,6 @@ runs:
         else:
             raise SystemExit(f"Unexpected SUSFS kallsyms source: found {count} unfixed declarations.")
         PY
-
-    - name: Remove temporary trace include on older kernel families
-      if: ${{ !contains(env.BRANCH, 'LOS') && (env.KERNEL_VER == '6.1' || env.KERNEL_VER == '5.15') }}
-      shell: bash
-      run: |
-        set -euo pipefail
-        sed -i '/#include <trace\/hooks\/blk.h>/d' "$COMMON/fs/namespace.c"
 
     - name: Enable BakaSU SUSFS inline hook
       shell: bash
