@@ -1,0 +1,131 @@
+name: Build SunTuner SM8750 Modules
+
+permissions:
+  actions: read
+  contents: read
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-suntuner-modules:
+    name: Build modules using existing S25 Kbuild artifact
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Download previously exported S25 Kbuild inputs
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: S25-SM8750-Kbuild-Inputs
+          run-id: 49002460698
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/download
+
+      - name: Install module build tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y clang llvm lld zstd binutils
+
+      - name: Verify and extract existing Kbuild artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          DOWNLOAD="${{ runner.temp }}/download"
+          ARCHIVE="$DOWNLOAD/S25-SM8750-Kbuild-Inputs.tar.zst"
+          CHECKSUM="$DOWNLOAD/S25-SM8750-Kbuild-Inputs.tar.zst.sha256"
+          test -s "$ARCHIVE"
+          test -s "$CHECKSUM"
+          echo "d2c7218c68ece24159ee2d2bb3fa849507cc5fa70b4815e2a47819ff153f4cb6  $ARCHIVE" | sha256sum --check -
+          mkdir -p "$RUNNER_TEMP/s25-inputs"
+          tar --zstd -xf "$ARCHIVE" -C "$RUNNER_TEMP/s25-inputs"
+
+          KDIR="$RUNNER_TEMP/s25-inputs/kernel-build-trees/tree-1"
+          SCMI="$RUNNER_TEMP/s25-inputs/kernel-source/drivers/firmware/arm_scmi"
+          test -s "$KDIR/Module.symvers"
+          test -s "$KDIR/.config"
+          test -s "$KDIR/include/generated/autoconf.h"
+          test -s "$KDIR/include/config/auto.conf"
+          test -s "$KDIR/include/generated/utsrelease.h"
+          test -s "$SCMI/protocols.h"
+          grep -qx 'CONFIG_MODULES=y' "$KDIR/.config"
+          grep -qx 'CONFIG_ARM64=y' "$KDIR/.config"
+
+          RELEASE="$(sed -n 's/^#define UTS_RELEASE "\(.*\)"/\1/p' "$KDIR/include/generated/utsrelease.h")"
+          test -n "$RELEASE"
+          echo "KDIR=$KDIR" >> "$GITHUB_ENV"
+          echo "SCMI_PROTOCOL_DIR=$SCMI" >> "$GITHUB_ENV"
+          echo "KERNEL_RELEASE=$RELEASE" >> "$GITHUB_ENV"
+          {
+            echo "### Reused existing kernel build tree"
+            echo "- Kernel release: `$RELEASE`"
+            echo "- Source artifact run: [49002460698](https://github.com/Zilibobka228/SamsungS25BakaSu_SUSFS/actions/runs/49002460698)"
+            echo "- Kernel was not rebuilt in this workflow."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Fetch pinned SunTuner sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE="$RUNNER_TEMP/SunTuner"
+          git init "$SOURCE"
+          git -C "$SOURCE" remote add origin https://github.com/Zilibobka228/SunTuner.git
+          git -C "$SOURCE" fetch --depth=1 origin a49767904d41de1fded691839ad9f57f6a06f05c
+          git -C "$SOURCE" checkout --detach FETCH_HEAD
+          test "$(git -C "$SOURCE" rev-parse HEAD)" = "a49767904d41de1fded691839ad9f57f6a06f05c"
+          echo "SUNTUNER_SOURCE=$SOURCE" >> "$GITHUB_ENV"
+
+      - name: Build SunTuner SM8750 external modules
+        shell: bash
+        run: |
+          set -euo pipefail
+          make -C "$KDIR" M="$SUNTUNER_SOURCE/kernel/src" ARCH=arm64 LLVM=1 \
+            SCMI_PROTOCOL_DIR="$SCMI_PROTOCOL_DIR" modules
+
+          MODULES_OUT="$RUNNER_TEMP/modules/SM8750"
+          mkdir -p "$MODULES_OUT"
+          expected=(
+            sm8750_acd_observer.ko
+            qcom-scmi-ro.ko
+            sm8750_pvc_corr_ro.ko
+            sm8750_stress_qos.ko
+          )
+          for module in "${expected[@]}"; do
+            built="$SUNTUNER_SOURCE/kernel/src/$module"
+            if [[ ! -s "$built" ]]; then
+              echo "::error::Expected module was not produced: $module"
+              exit 1
+            fi
+            cp "$built" "$MODULES_OUT/"
+            readelf -h "$MODULES_OUT/$module" | grep -q 'AArch64'
+          done
+
+          {
+            echo "device=SM-S931B"
+            echo "platform=SM8750"
+            echo "kernel_release=$KERNEL_RELEASE"
+            echo "source_artifact_run=49002460698"
+            echo "source_artifact_sha256=d2c7218c68ece24159ee2d2bb3fa849507cc5fa70b4815e2a47819ff153f4cb6"
+            echo "suntuner_commit=a49767904d41de1fded691839ad9f57f6a06f05c"
+            echo "module_count=${#expected[@]}"
+            printf 'module=%s\n' "${expected[@]}"
+          } > "$RUNNER_TEMP/modules/manifest.txt"
+
+          {
+            echo "### Built SunTuner SM8750 modules"
+            echo "- Kernel release: `$KERNEL_RELEASE`"
+            echo "- SunTuner commit: `a49767904d41de1fded691839ad9f57f6a06f05c`"
+            for module in "${expected[@]}"; do
+              echo "- `$module` (AArch64)"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload SunTuner module binaries
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: S25-SM8750-SunTuner-Modules
+          path: ${{ runner.temp }}/modules/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
