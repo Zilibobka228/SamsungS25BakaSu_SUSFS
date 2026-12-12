@@ -139,7 +139,7 @@ jobs:
           {
             echo "### Built SunTuner SM8750 modules"
             printf -- '- Kernel release: `%s`\n' "$KERNEL_RELEASE"
-            echo "- SunTuner commit: `a49767904d41de1fded691839ad9f57f6a06f05c`"
+            printf -- '- SunTuner commit: `%s`\n' "a49767904d41de1fded691839ad9f57f6a06f05c"
             for module in "${expected[@]}"; do
               printf -- '- `%s` (AArch64)\n' "$module"
             done
