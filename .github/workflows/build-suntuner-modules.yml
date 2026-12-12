@@ -37,7 +37,10 @@ jobs:
           CHECKSUM="$DOWNLOAD/S25-SM8750-Kbuild-Inputs.tar.zst.sha256"
           test -s "$ARCHIVE"
           test -s "$CHECKSUM"
-          (cd "$DOWNLOAD" && sha256sum --check "$(basename "$CHECKSUM")")
+          EXPECTED_SHA256="$(awk 'NR == 1 {print $1}' "$CHECKSUM")"
+          [[ "$EXPECTED_SHA256" =~ ^[[:xdigit:]]{64}$ ]]
+          printf '%s  %s\n' "$EXPECTED_SHA256" "$(basename "$ARCHIVE")" | (cd "$DOWNLOAD" && sha256sum --check --status -)
+          echo "Kbuild archive SHA256 verified."
           mkdir -p "$RUNNER_TEMP/s25-inputs"
           tar --zstd -xf "$ARCHIVE" -C "$RUNNER_TEMP/s25-inputs"
 
