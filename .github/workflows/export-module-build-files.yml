@@ -408,6 +408,8 @@ jobs:
           SCMI_PROTOCOL_DIR="$OUT/kernel-source/drivers/firmware/arm_scmi"
 
           git clone --depth 1 https://github.com/Zilibobka228/SunTuner.git "$SOURCE"
+          SUN_TUNER_COMMIT="a49767904d41de1fded691839ad9f57f6a06f05c"
+          test "$(git -C "$SOURCE" rev-parse HEAD)" = "$SUN_TUNER_COMMIT"
           make -C "$KDIR" M="$SOURCE/kernel/src" ARCH=arm64 LLVM=1 \
             SCMI_PROTOCOL_DIR="$SCMI_PROTOCOL_DIR" modules
 
@@ -425,7 +427,7 @@ jobs:
               exit 1
             fi
             cp "$SOURCE/kernel/src/$module" "$MODULES_OUT/"
-            llvm-readelf -h "$MODULES_OUT/$module" | grep -q 'AArch64'
+            readelf -h "$MODULES_OUT/$module" | grep -q 'AArch64'
           done
           printf 'module_source_commit=%s\n' "$(git -C "$SOURCE" rev-parse HEAD)" >> "$OUT/metadata/manifest.txt"
           printf 'module_count=%s\n' "${#expected[@]}" >> "$OUT/metadata/manifest.txt"
