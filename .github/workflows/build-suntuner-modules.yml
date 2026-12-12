@@ -56,16 +56,37 @@ jobs:
           grep -qx 'CONFIG_ARM64=y' "$KDIR/.config"
 
           RELEASE="$(sed -n 's/^#define UTS_RELEASE "\(.*\)"/\1/p' "$KDIR/include/generated/utsrelease.h")"
+          KERNEL_SOURCE_COMMIT="$(sed -n 's/^kernel_source_commit=//p' "$RUNNER_TEMP/s25-inputs/metadata/manifest.txt")"
           test -n "$RELEASE"
+          [[ "$KERNEL_SOURCE_COMMIT" =~ ^[0-9a-f]{40}$ ]]
           echo "KDIR=$KDIR" >> "$GITHUB_ENV"
           echo "SCMI_PROTOCOL_DIR=$SCMI" >> "$GITHUB_ENV"
           echo "KERNEL_RELEASE=$RELEASE" >> "$GITHUB_ENV"
+          echo "KERNEL_SOURCE_COMMIT=$KERNEL_SOURCE_COMMIT" >> "$GITHUB_ENV"
           {
             echo "### Reused existing kernel build tree"
-            echo "- Kernel release: `$RELEASE`"
+            printf -- '- Kernel release: `%s`\n' "$RELEASE"
             echo "- Source artifact run: [49002460698](https://github.com/Zilibobka228/SamsungS25BakaSu_SUSFS/actions/runs/49002460698)"
             echo "- Kernel was not rebuilt in this workflow."
+            echo "- Kernel source commit pinned from the artifact manifest: $KERNEL_SOURCE_COMMIT"
           } >> "$GITHUB_STEP_SUMMARY"
+
+
+      - name: Fetch exact Samsung kernel source (no kernel build)
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE="$RUNNER_TEMP/Samsung-Kernel-Source"
+          git init "$SOURCE"
+          git -C "$SOURCE" remote add origin https://github.com/WildKernels/Samsung_Kernels.git
+          git -C "$SOURCE" fetch --depth=1 origin "$KERNEL_SOURCE_COMMIT"
+          git -C "$SOURCE" checkout --detach FETCH_HEAD
+          test "$(git -C "$SOURCE" rev-parse HEAD)" = "$KERNEL_SOURCE_COMMIT"
+
+          KERNEL_SOURCE_DIR="$SOURCE/kernel_platform/common"
+          test -s "$KERNEL_SOURCE_DIR/Makefile"
+          echo "KERNEL_SOURCE_DIR=$KERNEL_SOURCE_DIR" >> "$GITHUB_ENV"
+          echo "Exact Samsung kernel source checked out; no kernel compilation was run."
 
       - name: Fetch pinned SunTuner sources
         shell: bash
@@ -83,7 +104,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          make -C "$KDIR" M="$SUNTUNER_SOURCE/kernel/src" ARCH=arm64 LLVM=1 \
+          # O= reuses the already-prepared kernel object tree; this does not build vmlinux.
+          make -C "$KERNEL_SOURCE_DIR" O="$KDIR" M="$SUNTUNER_SOURCE/kernel/src" ARCH=arm64 LLVM=1 \
             SCMI_PROTOCOL_DIR="$SCMI_PROTOCOL_DIR" modules
 
           MODULES_OUT="$RUNNER_TEMP/modules/SM8750"
@@ -116,10 +138,10 @@ jobs:
 
           {
             echo "### Built SunTuner SM8750 modules"
-            echo "- Kernel release: `$KERNEL_RELEASE`"
+            printf -- '- Kernel release: `%s`\n' "$KERNEL_RELEASE"
             echo "- SunTuner commit: `a49767904d41de1fded691839ad9f57f6a06f05c`"
             for module in "${expected[@]}"; do
-              echo "- `$module` (AArch64)"
+              printf -- '- `%s` (AArch64)\n' "$module"
             done
           } >> "$GITHUB_STEP_SUMMARY"
 
