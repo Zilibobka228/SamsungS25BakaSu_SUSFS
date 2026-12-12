@@ -312,25 +312,29 @@ jobs:
               continue
             fi
 
-            # Verify the *resolved build output*, not only the source defconfig.
-            # These settings must survive Kleaf/Bazel configuration merging.
+            # External modules need the exact prepared S25 Kbuild tree,
+            # not unrelated HZ/ZRAM/LRU tuning options.
             BUILT_CONFIG="$dir/.config"
-            config_ok=true
-            for expected in \
-              'CONFIG_HZ_300=y' \
-              'CONFIG_HZ=300' \
-              'CONFIG_CRYPTO_LZ4=y' \
-              'CONFIG_ZRAM_DEF_COMP_LZ4=y' \
-              'CONFIG_LRU_GEN=y' \
-              'CONFIG_LRU_GEN_ENABLED=y' \
-              'CONFIG_ZRAM=m'; do
-              if ! grep -qxF "$expected" "$BUILT_CONFIG"; then
-                echo "Skipping non-matching Module.symvers tree ($dir): missing $expected"
-                config_ok=false
-                break
+            if ! grep -qx 'CONFIG_MODULES=y' "$BUILT_CONFIG"; then
+              echo "Skipping candidate: CONFIG_MODULES is not enabled in $BUILT_CONFIG"
+              continue
+            fi
+
+            # Reject incomplete output trees before packaging them.
+            required_files=(
+              "include/generated/autoconf.h"
+              "include/config/auto.conf"
+              "scripts/basic/fixdep"
+              "scripts/mod/modpost"
+            )
+            missing=false
+            for required in "${required_files[@]}"; do
+              if [[ ! -s "$dir/$required" ]]; then
+                echo "Skipping incomplete Kbuild tree ($dir): missing $required"
+                missing=true
               fi
             done
-            if [[ "$config_ok" != "true" ]]; then
+            if [[ "$missing" == "true" ]]; then
               continue
             fi
 
