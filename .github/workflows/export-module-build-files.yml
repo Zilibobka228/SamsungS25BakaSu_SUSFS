@@ -388,28 +388,7 @@ jobs:
             echo "build_lto=$BUILD_LTO"
           } > "$OUT/metadata/manifest.txt"
 
-          if ! grep -Eq '^kernel_release=.+
-          echo "Prepared build trees collected: $index" >> "$GITHUB_STEP_SUMMARY"
-          du -sh "$OUT"
-
-      - name: Archive prepared Kbuild trees and SCMI headers
-        shell: bash
-        run: |
-          set -euo pipefail
-          tar -C "$RUNNER_TEMP/s25-module-build-inputs" -I 'zstd -T0 -3' -cf "$RUNNER_TEMP/S25-SM8750-Kbuild-Inputs.tar.zst" .
-          sha256sum "$RUNNER_TEMP/S25-SM8750-Kbuild-Inputs.tar.zst" > "$RUNNER_TEMP/S25-SM8750-Kbuild-Inputs.tar.zst.sha256"
-
-      - name: Upload S25 module build inputs
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: S25-SM8750-Kbuild-Inputs
-          path: |
-            ${{ runner.temp }}/S25-SM8750-Kbuild-Inputs.tar.zst
-            ${{ runner.temp }}/S25-SM8750-Kbuild-Inputs.tar.zst.sha256
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 7
- "$OUT/metadata/manifest.txt"; then
+          if ! grep -Eq '^kernel_release=.+$' "$OUT/metadata/manifest.txt"; then
             echo "::error::Could not determine kernel release from the exported prepared tree."
             cat "$OUT/kernel-build-trees/tree-1/include/generated/utsrelease.h"
             exit 1
