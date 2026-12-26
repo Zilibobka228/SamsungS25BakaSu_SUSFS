@@ -315,7 +315,7 @@ jobs:
         with:
          build_type: ${{ inputs.build_type }}
           
-      - name: Select and validate final kernel Image
+      - name: Prepare and validate AnyKernel3
         uses: ./.github/actions/ak3zip-prep
         with:
           bakasu: ${{ inputs.ksun }}
@@ -356,7 +356,17 @@ jobs:
           echo "::error::One or more patches were rejected; refusing to publish the kernel Image."
           exit 1
 
-      - name: Upload kernel Image only
+      - name: Upload AnyKernel3 Artifacts
+        if: success()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ${{ steps.artifact_name.outputs.name }}-AnyKernel3
+          path: |
+            ./AnyKernel3/**
+          if-no-files-found: error
+          compression-level: 9
+
+      - name: Upload kernel Image
         if: success()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
