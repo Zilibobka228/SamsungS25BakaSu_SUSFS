@@ -12,12 +12,13 @@ runs:
 
         NOMOUNT_DIR="$COMMON/NoMount"
         rm -rf "$NOMOUNT_DIR"
-        git clone --depth=1 --single-branch --branch "$NOMOUNT_BRANCH" "$NOMOUNT_REPO" "$NOMOUNT_DIR"
+        git clone --single-branch --branch "$NOMOUNT_BRANCH" "$NOMOUNT_REPO" "$NOMOUNT_DIR"
 
         git -C "$NOMOUNT_DIR" fetch --depth=1 origin "$NOMOUNT_BRANCH"
         git -C "$NOMOUNT_DIR" checkout -B "$NOMOUNT_BRANCH" FETCH_HEAD
         NOMOUNT_COMMIT="$(git -C "$NOMOUNT_DIR" rev-parse HEAD)"
         NOMOUNT_SHORT_COMMIT="$(git -C "$NOMOUNT_DIR" rev-parse --short=12 HEAD)"
+        NOMOUNT_COMMIT_COUNT="$(git -C "$NOMOUNT_DIR" rev-list --count HEAD)"
         REMOTE_COMMIT="$(git -C "$NOMOUNT_DIR" ls-remote origin "refs/heads/$NOMOUNT_BRANCH" | awk 'NR==1 {print $1}')"
         [[ -n "$REMOTE_COMMIT" && "$NOMOUNT_COMMIT" == "$REMOTE_COMMIT" ]]
 
@@ -26,6 +27,7 @@ runs:
           echo "NOMOUNT_BRANCH=$NOMOUNT_BRANCH"
           echo "NOMOUNT_COMMIT=$NOMOUNT_COMMIT"
           echo "NOMOUNT_VERSION=dev-$NOMOUNT_SHORT_COMMIT"
+          echo "NOMOUNT_COMMIT_COUNT=$NOMOUNT_COMMIT_COUNT"
         } >> "$GITHUB_ENV"
 
         echo "Resolved latest NoMount $NOMOUNT_BRANCH: $NOMOUNT_COMMIT"
