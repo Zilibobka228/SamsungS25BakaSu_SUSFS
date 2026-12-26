@@ -353,7 +353,7 @@ jobs:
         if: ${{ always() && env.REJ_COUNT != '0' }}
         shell: bash
         run: |
-          echo "::error::One or more patches were rejected; refusing to publish the kernel Image."
+          echo "::error::One or more patches were rejected; refusing to publish the AnyKernel3 package."
           exit 1
 
       - name: Upload AnyKernel3 Artifacts
@@ -366,11 +366,3 @@ jobs:
           if-no-files-found: error
           compression-level: 9
 
-      - name: Upload kernel Image
-        if: success()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: ${{ steps.artifact_name.outputs.name }}-Kernel
-          path: ./AnyKernel3/Image
-          if-no-files-found: error
-          compression-level: 0
