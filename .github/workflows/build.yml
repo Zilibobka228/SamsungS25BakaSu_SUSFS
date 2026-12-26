@@ -376,10 +376,10 @@ jobs:
           install -m 0644 "$WEBUI_BUILD/styles.css" "$MODULE_BUILD/webroot/styles.css"
           install -m 0644 "$WEBUI_BUILD/index.html" "$MODULE_BUILD/webroot/index.html"
 
-          sed -i "s/^version=.*/version=v2.4.0 (dev-$NOMOUNT_SHORT_COMMIT)/" "$MODULE_BUILD/module.prop"
-          sed -i "s/^versionCode=.*/versionCode=$GITHUB_RUN_NUMBER/" "$MODULE_BUILD/module.prop"
+          sed -i "s/^version=.*/version=v2.4.0 ($NOMOUNT_COMMIT_COUNT-$NOMOUNT_SHORT_COMMIT-dev)/" "$MODULE_BUILD/module.prop"
+          sed -i "s/^versionCode=.*/versionCode=$NOMOUNT_COMMIT_COUNT/" "$MODULE_BUILD/module.prop"
 
-          NOMOUNT_ZIP="$RUNNER_TEMP/NoMount-dev-$NOMOUNT_SHORT_COMMIT-$GITHUB_RUN_NUMBER.zip"
+          NOMOUNT_ZIP="$RUNNER_TEMP/NoMount-v2.4.0-dev-$NOMOUNT_SHORT_COMMIT-$NOMOUNT_COMMIT_COUNT.zip"
           (
             cd "$MODULE_BUILD"
             zip -qr9 "$NOMOUNT_ZIP" .
