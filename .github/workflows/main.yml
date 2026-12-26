@@ -80,10 +80,14 @@ on:
         default: true
 
 jobs:
-  build-samsung:
-    uses: ./.github/workflows/kernel-samsung.yml
+  build-s931b:
+    uses: ./.github/workflows/build.yml
     secrets: inherit
     with:
+      branch: "SM-S931B-Oneui8"
+      build_type: "Bazel"
+      bakasu_branch: "main"
+      bakasu_commit: ""
       susfs: ${{ inputs.susfs }}
       bbg: ${{ inputs.bbg }}
       unicodefix: ${{ inputs.unicodefix }}
