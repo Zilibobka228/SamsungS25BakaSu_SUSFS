@@ -170,35 +170,27 @@ jobs:
             echo
             echo "## Installation"
             echo "1. Confirm the device is SM-S931B and the firmware matches the One UI 8 build target."
-            echo "2. The AnyKernel3 ZIP is the recommended installation package."
-            echo "3. A separate raw kernel Image is also attached for users who specifically need it."
-            echo "4. Keep a stock boot image and a recovery path before flashing."
+            echo "2. The only attached asset is the AnyKernel3 ZIP, containing the built kernel Image and selected kernel modifications."
+            echo "3. Keep a stock boot image and a recovery path before flashing."
             if [[ "$NOMOUNT_ENABLED" == "true" ]]; then
-              echo "5. No separate NoMount userspace metamodule is included; NoMount kernel integration is built into the kernel."
+              echo "4. No separate NoMount userspace metamodule is included; NoMount kernel integration is built into the kernel."
             fi
           } > release_body.md
 
-      - name: Validate kernel Image and AnyKernel3 artifacts
+      - name: Validate the AnyKernel3 artifact
         shell: bash
         run: |
           set -euo pipefail
           shopt -s nullglob
-          kernel_files=(./downloaded-artifacts/*-Kernel/Image)
           anykernel_dirs=(./downloaded-artifacts/*-AnyKernel3/)
-          if (( ${#kernel_files[@]} != 1 )); then
-            echo "::error::Expected exactly one raw kernel Image; found ${#kernel_files[@]}."
-            find ./downloaded-artifacts -type f -print || true
-            exit 1
-          fi
           if (( ${#anykernel_dirs[@]} != 1 )); then
             echo "::error::Expected exactly one AnyKernel3 artifact; found ${#anykernel_dirs[@]}."
             find ./downloaded-artifacts -type f -print || true
             exit 1
           fi
-          test -s "${kernel_files[0]}"
           test -s "${anykernel_dirs[0]}/Image"
           test -s "${anykernel_dirs[0]}/anykernel.sh"
-          file "${kernel_files[0]}"
+          echo "Validated one AnyKernel3 package containing Image and anykernel.sh."
       - name: Create GitHub Release
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60
         with:
@@ -208,22 +200,16 @@ jobs:
           body_path: release_body.md
           draft: false
 
-      - name: Attach kernel Image and AnyKernel3 ZIP
+      - name: Attach AnyKernel3 ZIP only
         shell: bash
         run: |
           set -euo pipefail
           shopt -s nullglob
-          kernel_files=(./downloaded-artifacts/*-Kernel/Image)
           anykernel_dirs=(./downloaded-artifacts/*-AnyKernel3/)
-          if (( ${#kernel_files[@]} != 1 || ${#anykernel_dirs[@]} != 1 )); then
-            echo "::error::Expected one kernel Image and one AnyKernel3 directory."
+          if (( ${#anykernel_dirs[@]} != 1 )); then
+            echo "::error::Expected exactly one AnyKernel3 artifact."
             exit 1
           fi
-
-          image_asset="$GITHUB_WORKSPACE/Image"
-          cp -- "${kernel_files[0]}" "$image_asset"
-          test -s "$image_asset"
-          gh release upload "$NEW_TAG" "$image_asset" --clobber
 
           anykernel_asset="$GITHUB_WORKSPACE/AnyKernel3.zip"
           (
