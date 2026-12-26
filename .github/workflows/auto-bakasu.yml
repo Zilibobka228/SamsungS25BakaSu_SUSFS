@@ -45,9 +45,9 @@ jobs:
           LATEST_SUSFS="$(resolve_ref https://gitlab.com/simonpunk/susfs4ksu.git "refs/heads/$SUSFS_BRANCH")"
           LATEST_BBG="$(resolve_ref "$BBG_REPO" HEAD)"
           LATEST_AK3="$(resolve_ref "$ANYKERNEL3_REPO" "refs/heads/$ANYKERNEL3_BRANCH")"
-          LATEST_NOMOUNT_TAG="$(curl -fsSL --retry 3 https://api.github.com/repos/maxsteeel/nomount/releases/latest | jq -er '.tag_name')"
+          LATEST_NOMOUNT="$(resolve_ref "$NOMOUNT_REPO" "refs/heads/$NOMOUNT_BRANCH")"
 
-          SOURCES_FINGERPRINT="samsung_kernel=$LATEST_KERNEL;bakasu=$LATEST_BAKASU;patches=$LATEST_PATCHES;susfs=$LATEST_SUSFS;bbg=$LATEST_BBG;anykernel3=$LATEST_AK3;nomount_release=$LATEST_NOMOUNT_TAG"
+          SOURCES_FINGERPRINT="samsung_kernel=$LATEST_KERNEL;bakasu=$LATEST_BAKASU;patches=$LATEST_PATCHES;susfs=$LATEST_SUSFS;bbg=$LATEST_BBG;anykernel3=$LATEST_AK3;nomount_branch=$NOMOUNT_BRANCH;nomount_commit=$LATEST_NOMOUNT"
           LAST_FINGERPRINT=""
           if [[ -f .last_autobuild_sources ]]; then
             LAST_FINGERPRINT="$(tr -d '\r\n' < .last_autobuild_sources)"
