@@ -46,6 +46,12 @@ runs:
           sh "$NOMOUNT_DIR/kernel/setup.sh" "$NOMOUNT_BRANCH"
         )
 
+        # The upstream setup script performs its own fetch/checkout. Pin the
+        # already-resolved remote HEAD again so kernel sources and metamodule
+        # are guaranteed to come from exactly the same dev revision.
+        git -C "$NOMOUNT_DIR" checkout --detach "$NOMOUNT_COMMIT"
+        test "$(git -C "$NOMOUNT_DIR" rev-parse HEAD)" = "$NOMOUNT_COMMIT"
+
         "$COMMON/scripts/config" --file "$GKI_DEFCONFIG" --enable CONFIG_NOMOUNT
 
         test -L "$COMMON/fs/nomount"
