@@ -140,7 +140,7 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           path: ./downloaded-artifacts
-          pattern: "*-Kernel"
+          pattern: "*"
 
       - name: Prepare release description
         shell: bash
@@ -170,28 +170,34 @@ jobs:
             echo
             echo "## Installation"
             echo "1. Confirm the device is SM-S931B and the firmware matches the One UI 8 build target."
-            echo "2. The sole asset is the raw Linux kernel Image, not an AnyKernel3 ZIP or a complete boot.img."
-            echo "3. Use only a raw-Image installation procedure verified for this exact device and firmware. Keep a stock boot image and a recovery path."
+            echo "2. The AnyKernel3 ZIP is the recommended installation package."
+            echo "3. A separate raw kernel Image is also attached for users who specifically need it."
+            echo "4. Keep a stock boot image and a recovery path before flashing."
             if [[ "$NOMOUNT_ENABLED" == "true" ]]; then
-              echo "4. No separate NoMount userspace metamodule is included in this kernel-only release."
+              echo "5. No separate NoMount userspace metamodule is included; NoMount kernel integration is built into the kernel."
             fi
-            echo
-            echo "## Build details"
-            echo "The GitHub Actions logs retain the build and patch-check output; no separate diagnostics artifact is attached."
           } > release_body.md
 
-      - name: Validate the single kernel Image asset
+      - name: Validate kernel Image and AnyKernel3 artifacts
         shell: bash
         run: |
           set -euo pipefail
           shopt -s nullglob
           kernel_files=(./downloaded-artifacts/*-Kernel/Image)
+          anykernel_dirs=(./downloaded-artifacts/*-AnyKernel3/)
           if (( ${#kernel_files[@]} != 1 )); then
-            echo "::error::Expected exactly one raw kernel Image artifact; found ${#kernel_files[@]}."
+            echo "::error::Expected exactly one raw kernel Image; found ${#kernel_files[@]}."
+            find ./downloaded-artifacts -type f -print || true
+            exit 1
+          fi
+          if (( ${#anykernel_dirs[@]} != 1 )); then
+            echo "::error::Expected exactly one AnyKernel3 artifact; found ${#anykernel_dirs[@]}."
             find ./downloaded-artifacts -type f -print || true
             exit 1
           fi
           test -s "${kernel_files[0]}"
+          test -s "${anykernel_dirs[0]}/Image"
+          test -s "${anykernel_dirs[0]}/anykernel.sh"
           file "${kernel_files[0]}"
       - name: Create GitHub Release
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60
@@ -202,18 +208,27 @@ jobs:
           body_path: release_body.md
           draft: false
 
-      - name: Attach raw kernel Image only
+      - name: Attach kernel Image and AnyKernel3 ZIP
         shell: bash
         run: |
           set -euo pipefail
           shopt -s nullglob
           kernel_files=(./downloaded-artifacts/*-Kernel/Image)
-          if (( ${#kernel_files[@]} != 1 )); then
-            echo "::error::Expected exactly one raw kernel Image asset; found ${#kernel_files[@]}."
+          anykernel_dirs=(./downloaded-artifacts/*-AnyKernel3/)
+          if (( ${#kernel_files[@]} != 1 || ${#anykernel_dirs[@]} != 1 )); then
+            echo "::error::Expected one kernel Image and one AnyKernel3 directory."
             exit 1
           fi
 
-          asset="$GITHUB_WORKSPACE/Image"
-          cp -- "${kernel_files[0]}" "$asset"
-          test -s "$asset"
-          gh release upload "$NEW_TAG" "$asset" --clobber
+          image_asset="$GITHUB_WORKSPACE/Image"
+          cp -- "${kernel_files[0]}" "$image_asset"
+          test -s "$image_asset"
+          gh release upload "$NEW_TAG" "$image_asset" --clobber
+
+          anykernel_asset="$GITHUB_WORKSPACE/AnyKernel3.zip"
+          (
+            cd "${anykernel_dirs[0]}"
+            zip -qr -9 "$anykernel_asset" .
+          )
+          test -s "$anykernel_asset"
+          gh release upload "$NEW_TAG" "$anykernel_asset" --clobber
