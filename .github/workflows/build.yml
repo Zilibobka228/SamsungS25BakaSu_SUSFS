@@ -385,7 +385,9 @@ jobs:
             zip -qr9 "$NOMOUNT_ZIP" .
           )
           unzip -tq "$NOMOUNT_ZIP"
-          unzip -l "$NOMOUNT_ZIP" | grep -qE ' module\.prop
+          unzip -l "$NOMOUNT_ZIP" | grep -qE ' module\.prop$'
+          unzip -l "$NOMOUNT_ZIP" | grep -qE ' bin/nm-arm64$'
+          unzip -l "$NOMOUNT_ZIP" | grep -qE ' bin/lkmloader-arm64$'
       - name: Upload Original NoMount metamodule
         if: inputs.nomount
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
