@@ -25,6 +25,9 @@ runs:
         # activation policy, or compressor: retain the Samsung/GKI defaults.
         "$CONFIG_TOOL" --file "$DEFCONFIG" --enable CONFIG_LRU_GEN
         "$CONFIG_TOOL" --file "$DEFCONFIG" --enable CONFIG_LRU_GEN_ENABLED
+        # MGLRU statistics are diagnostic-only and add memory/accounting overhead.
+        # Keep MGLRU itself enabled, but do not build the optional statistics layer.
+        "$CONFIG_TOOL" --file "$DEFCONFIG" --disable CONFIG_LRU_GEN_STATS
 
         # GKI's module list explicitly expects drivers/block/zram/zram.ko.
         # Keep ZRAM as a loadable module (m), never force it built-in (y).
@@ -46,6 +49,10 @@ runs:
         grep -qx 'CONFIG_HZ=300' "$DEFCONFIG"
         grep -qx 'CONFIG_LRU_GEN=y' "$DEFCONFIG"
         grep -qx 'CONFIG_LRU_GEN_ENABLED=y' "$DEFCONFIG"
+        if grep -qx 'CONFIG_LRU_GEN_STATS=y' "$DEFCONFIG"; then
+          echo "::error::CONFIG_LRU_GEN_STATS must be disabled for the S25 gaming configuration."
+          exit 1
+        fi
         grep -qx 'CONFIG_ZRAM=m' "$DEFCONFIG"
         grep -qx 'CONFIG_CRYPTO_LZ4=y' "$DEFCONFIG"
         grep -qx 'CONFIG_ZRAM_DEF_COMP_LZ4=y' "$DEFCONFIG"
