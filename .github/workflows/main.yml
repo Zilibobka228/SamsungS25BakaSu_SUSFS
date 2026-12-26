@@ -140,7 +140,7 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           path: ./downloaded-artifacts
-          pattern: "*"
+          pattern: "*-Kernel"
 
       - name: Prepare release description
         shell: bash
@@ -156,7 +156,7 @@ jobs:
             echo "## Included components"
             if [[ "$BAKASU_ENABLED" == "true" ]]; then echo "- BakaSU (built-in kernel root)"; fi
             if [[ "$SUSFS_ENABLED" == "true" ]]; then echo "- SUSFS inline hooks"; fi
-            if [[ "$NOMOUNT_ENABLED" == "true" ]]; then echo "- Original NoMount dev (kernel engine and matching metamodule built from the same latest dev revision)"; fi
+            if [[ "$NOMOUNT_ENABLED" == "true" ]]; then echo "- Original NoMount dev kernel integration (userspace metamodule is not included)"; fi
             if [[ "$BBG_ENABLED" == "true" ]]; then echo "- Baseband Guard"; fi
             if [[ "$UNICODE_ENABLED" == "true" ]]; then echo "- Unicode path fix"; fi
             if [[ "$DROIDSPACES_ENABLED" == "true" ]]; then echo "- DroidSpaces kernel support"; fi
@@ -170,42 +170,29 @@ jobs:
             echo
             echo "## Installation"
             echo "1. Confirm the device is SM-S931B and the firmware matches the One UI 8 build target."
-            echo "2. Flash the matching AnyKernel3 ZIP using a compatible kernel flasher."
+            echo "2. The sole asset is the raw Linux kernel Image, not an AnyKernel3 ZIP or a complete boot.img."
+            echo "3. Use only a raw-Image installation procedure verified for this exact device and firmware. Keep a stock boot image and a recovery path."
             if [[ "$NOMOUNT_ENABLED" == "true" ]]; then
-              echo "3. Install the attached NoMount dev metamodule ZIP through BakaSU, replacing the previous NoMount Suite package."
-              echo "4. Reboot and verify root, modules, and device functions before daily use."
-            else
-              echo "3. Reboot and verify root and device functions before daily use."
+              echo "4. No separate NoMount userspace metamodule is included in this kernel-only release."
             fi
             echo
-            echo "## Source revisions"
-            echo "The Build-Diagnostics artifact contains the exact source commit manifest and kernel image SHA-256."
+            echo "## Build details"
+            echo "The GitHub Actions logs retain the build and patch-check output; no separate diagnostics artifact is attached."
           } > release_body.md
 
-      - name: Validate release assets before creating a release
+      - name: Validate the single kernel Image asset
         shell: bash
         run: |
           set -euo pipefail
           shopt -s nullglob
-          anykernel_dirs=(./downloaded-artifacts/*-AnyKernel3/)
-          if (( ${#anykernel_dirs[@]} == 0 )); then
-            echo "::error::No AnyKernel3 artifact was downloaded."
+          kernel_files=(./downloaded-artifacts/*-Kernel/Image)
+          if (( ${#kernel_files[@]} != 1 )); then
+            echo "::error::Expected exactly one raw kernel Image artifact; found ${#kernel_files[@]}."
+            find ./downloaded-artifacts -type f -print || true
             exit 1
           fi
-          if [[ "$NOMOUNT_ENABLED" == "true" ]]; then
-            module_dirs=(./downloaded-artifacts/*-NoMount-*-Metamodule/)
-            module_count=0
-            for dir in "${module_dirs[@]}"; do
-              for zipfile in "$dir"/*.zip; do
-                [[ -s "$zipfile" ]] && module_count=$((module_count + 1))
-              done
-            done
-            if (( module_count == 0 )); then
-              echo "::error::Original NoMount was requested but its metamodule ZIP artifact is missing."
-              exit 1
-            fi
-          fi
-
+          test -s "${kernel_files[0]}"
+          file "${kernel_files[0]}"
       - name: Create GitHub Release
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60
         with:
@@ -215,41 +202,18 @@ jobs:
           body_path: release_body.md
           draft: false
 
-      - name: Attach AnyKernel3 and NoMount packages
+      - name: Attach raw kernel Image only
         shell: bash
         run: |
           set -euo pipefail
           shopt -s nullglob
-
-          anykernel_dirs=(./downloaded-artifacts/*-AnyKernel3/)
-          if (( ${#anykernel_dirs[@]} == 0 )); then
-            echo "::error::No AnyKernel3 artifact was downloaded; refusing to publish an empty kernel release."
+          kernel_files=(./downloaded-artifacts/*-Kernel/Image)
+          if (( ${#kernel_files[@]} != 1 )); then
+            echo "::error::Expected exactly one raw kernel Image asset; found ${#kernel_files[@]}."
             exit 1
           fi
 
-          for dir in "${anykernel_dirs[@]}"; do
-            name="$(basename "$dir")"
-            asset="$GITHUB_WORKSPACE/$name.zip"
-            (cd "$dir" && zip -qr -9 "$asset" .)
-            test -s "$asset"
-            gh release upload "$NEW_TAG" "$asset" --clobber
-          done
-
-          if [[ "$NOMOUNT_ENABLED" == "true" ]]; then
-            module_dirs=(./downloaded-artifacts/*-NoMount-*-Metamodule/)
-            if (( ${#module_dirs[@]} == 0 )); then
-              echo "::error::No Original NoMount metamodule artifact was downloaded."
-              exit 1
-            fi
-            module_found=false
-            for dir in "${module_dirs[@]}"; do
-              for zipfile in "$dir"/*.zip; do
-                [[ -f "$zipfile" ]] || continue
-                asset="$GITHUB_WORKSPACE/$(basename "$zipfile")"
-                cp "$zipfile" "$asset"
-                gh release upload "$NEW_TAG" "$asset" --clobber
-                module_found=true
-              done
-            done
-            [[ "$module_found" == "true" ]] || { echo "::error::No ZIP found inside the NoMount artifact."; exit 1; }
-          fi
+          asset="$GITHUB_WORKSPACE/Image"
+          cp -- "${kernel_files[0]}" "$asset"
+          test -s "$asset"
+          gh release upload "$NEW_TAG" "$asset" --clobber
