@@ -103,7 +103,7 @@ jobs:
 
   release:
     if: inputs.release_type != 'Actions'
-    needs: build-samsung
+    needs: build-s931b
     runs-on: ubuntu-24.04
     permissions:
       contents: write
