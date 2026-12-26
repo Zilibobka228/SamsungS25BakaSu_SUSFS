@@ -209,7 +209,7 @@ jobs:
         if: env.BRANCH == 'SM-S931B-Oneui8' && env.KERNEL_VER == '6.6'
         uses: ./.github/actions/6.6-fix
 
-      - name: Add latest Original NoMount release
+      - name: Add latest Original NoMount dev branch
         if: inputs.nomount
         uses: ./.github/actions/nomount
 
@@ -315,7 +315,7 @@ jobs:
         with:
          build_type: ${{ inputs.build_type }}
           
-      - name: Download matching Original NoMount metamodule
+      - name: Download latest stable Original NoMount metamodule (dev has no published release ZIP)
         if: inputs.nomount
         shell: bash
         run: |
@@ -440,7 +440,8 @@ jobs:
             echo "- Kernel patches: $(git -C "$KERNEL_PATCHES" rev-parse HEAD 2>/dev/null || echo unavailable)"
             echo "- AnyKernel3: $(git -C "$ANYKERNEL3" rev-parse HEAD 2>/dev/null || echo unavailable)"
             echo "- BBG: $(git -C "$COMMON/Baseband-guard" rev-parse HEAD 2>/dev/null || echo not-integrated)"
-            echo "- Original NoMount: $(git -C "$COMMON/NoMount" rev-parse HEAD 2>/dev/null || echo not-integrated)"
+            echo "- Original NoMount branch: ${NOMOUNT_BRANCH:-disabled}"
+            echo "- Original NoMount commit: $(git -C "$COMMON/NoMount" rev-parse HEAD 2>/dev/null || echo not-integrated)"
             echo
             echo "## Output"
             if [ -s "$ANYKERNEL3/Image" ]; then
@@ -470,6 +471,7 @@ jobs:
             echo "kernel_patches_commit=$(git -C "$KERNEL_PATCHES" rev-parse HEAD 2>/dev/null || echo unavailable)"
             echo "anykernel3_commit=$(git -C "$ANYKERNEL3" rev-parse HEAD 2>/dev/null || echo unavailable)"
             echo "bbg_commit=$(git -C "$COMMON/Baseband-guard" rev-parse HEAD 2>/dev/null || echo disabled)"
+            echo "nomount_branch=${NOMOUNT_BRANCH:-disabled}"
             echo "nomount_commit=$(git -C "$COMMON/NoMount" rev-parse HEAD 2>/dev/null || echo disabled)"
             echo "lto=$BUILD_LTO"
             if [ -s "$ANYKERNEL3/Image" ]; then
