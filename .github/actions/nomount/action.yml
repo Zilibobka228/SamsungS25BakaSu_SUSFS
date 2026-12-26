@@ -14,7 +14,7 @@ runs:
         rm -rf "$NOMOUNT_DIR"
         git clone --single-branch --branch "$NOMOUNT_BRANCH" "$NOMOUNT_REPO" "$NOMOUNT_DIR"
 
-        git -C "$NOMOUNT_DIR" fetch --depth=1 origin "$NOMOUNT_BRANCH"
+        git -C "$NOMOUNT_DIR" fetch origin "$NOMOUNT_BRANCH"
         git -C "$NOMOUNT_DIR" checkout -B "$NOMOUNT_BRANCH" FETCH_HEAD
         NOMOUNT_COMMIT="$(git -C "$NOMOUNT_DIR" rev-parse HEAD)"
         NOMOUNT_SHORT_COMMIT="$(git -C "$NOMOUNT_DIR" rev-parse --short=12 HEAD)"
