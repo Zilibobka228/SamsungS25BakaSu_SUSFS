@@ -1,0 +1,34 @@
+name: Build Galaxy S25 One UI 9 kernel
+
+on:
+  push:
+    branches:
+      - oneui9-s25
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build-s931b-oneui9:
+    uses: ./.github/workflows/build.yml
+    secrets: inherit
+    with:
+      branch: "SM-S931B-Oneui9"
+      build_type: "Bazel"
+      bakasu_branch: "main"
+      bakasu_commit: ""
+      susfs: true
+      bbg: true
+      unicodefix: true
+      nomount: true
+      ksun: true
+      droidspace: true
+      ntsync: true
+      bbrv3: true
+      ipv6_nat: true
+      optimization: true
+      sultan_fair: true
+      ttl: true
+      lto: "default"
