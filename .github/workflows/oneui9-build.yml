@@ -73,6 +73,11 @@ on:
         required: false
         type: boolean
         default: true
+      sultan_fair:
+        description: "Sultan Fair + PELT, RCU Unbound and Kernfs Stack Buffer patches"
+        required: false
+        type: boolean
+        default: true
       ttl:
         description: "TTL target support"
         required: false
