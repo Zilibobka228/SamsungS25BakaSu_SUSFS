@@ -73,6 +73,11 @@ on:
         required: false
         type: boolean
         default: true
+      sultan_fair:
+        description: "Sultan Fair/PELT + RCU Unbound + Kernfs stack-buffer patch set"
+        required: false
+        type: boolean
+        default: true
       ttl:
         description: "TTL target support"
         required: false
@@ -84,7 +89,7 @@ jobs:
     uses: ./.github/workflows/build.yml
     secrets: inherit
     with:
-      branch: "SM-S931B-Oneui8"
+      branch: "SM-S931B-Oneui9"
       build_type: "Bazel"
       bakasu_branch: "main"
       bakasu_commit: ""
@@ -98,6 +103,7 @@ jobs:
       bbrv3: ${{ inputs.bbrv3 }}
       ipv6_nat: ${{ inputs.ipv6_nat }}
       optimization: ${{ inputs.optimization }}
+      sultan_fair: ${{ inputs.sultan_fair }}
       ttl: ${{ inputs.ttl }}
       lto: ${{ inputs.lto }}
 
@@ -122,6 +128,7 @@ jobs:
       IPV6_NAT_ENABLED: ${{ inputs.ipv6_nat }}
       OPTIMIZATION_ENABLED: ${{ inputs.optimization }}
       TTL_ENABLED: ${{ inputs.ttl }}
+      SULTAN_FAIR_ENABLED: ${{ inputs.sultan_fair }}
       LTO_MODE: ${{ inputs.lto }}
     steps:
       - name: Generate release tag
@@ -149,7 +156,7 @@ jobs:
           {
             echo "# Samsung Galaxy S25 (SM-S931B)"
             echo
-            echo "Custom kernel for the Samsung Galaxy S25, One UI 8 / Android 16, Linux 6.6."
+            echo "Custom kernel for the Samsung Galaxy S25, One UI 9 / Android 17, Linux 6.6."
             echo
             echo "> Flash only on the exact supported model and firmware family. Keep a stock boot image and a recovery path."
             echo
@@ -165,11 +172,12 @@ jobs:
             if [[ "$IPV6_NAT_ENABLED" == "true" ]]; then echo "- IPSet and IPv6 NAT"; fi
             if [[ "$TTL_ENABLED" == "true" ]]; then echo "- TTL target support"; fi
             if [[ "$OPTIMIZATION_ENABLED" == "true" ]]; then echo "- Device-compatible kernel patch set"; fi
+            if [[ "$SULTAN_FAIR_ENABLED" == "true" ]]; then echo "- Sultan Fair/PELT, RCU Unbound and Kernfs stack-buffer patches"; fi
             echo
             echo "LTO selection: $LTO_MODE (GKI 6.6 build uses the source default)."
             echo
             echo "## Installation"
-            echo "1. Confirm the device is SM-S931B and the firmware matches the One UI 8 build target."
+            echo "1. Confirm the device is SM-S931B and the firmware matches the One UI 9 build target."
             echo "2. The only attached asset is the AnyKernel3 ZIP, containing the built kernel Image and selected kernel modifications."
             echo "3. Keep a stock boot image and a recovery path before flashing."
             if [[ "$NOMOUNT_ENABLED" == "true" ]]; then
