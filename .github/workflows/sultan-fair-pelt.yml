@@ -1,4 +1,4 @@
-name: Build Samsung Galaxy S25 Kernel - Sultan Fair + PELT
+name: Build Samsung Galaxy S25 Kernel - Sultan Fair + PELT + RCU Unbound + Kernfs
 
 permissions:
   contents: read
