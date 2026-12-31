@@ -155,8 +155,16 @@ runs:
             raise SystemExit("Rejected hunk does not match the expected SUSFS OPEN_REDIRECT insertion.")
 
         source = source_path.read_text()
-        if "susfs_open_redirect_spoof_do_sys_openat" in source:
-            raise SystemExit("SUSFS OPEN_REDIRECT insertion already exists; refusing duplicate application.")
+        # The prototype is added by an earlier, successfully applied hunk.
+        # Check the actual path_openat() call site rather than the symbol name,
+        # otherwise the prototype is mistaken for a duplicate implementation.
+        open_redirect_call = "fake_filename = susfs_open_redirect_spoof_do_sys_openat(nd->path.dentry->d_inode);"
+        if source.count(open_redirect_call) > 1:
+            raise SystemExit("Multiple SUSFS OPEN_REDIRECT call sites found; refusing duplicate application.")
+        if source.count(open_redirect_call) == 1:
+            print("SUSFS OPEN_REDIRECT call site is already present; validating existing insertion.")
+            reject_path.unlink()
+            raise SystemExit(0)
 
         anchor = "\n\t\tif (!error)\n\t\t\terror = do_open(nd, file, op);"
         if source.count(anchor) != 1:
