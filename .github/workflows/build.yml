@@ -299,12 +299,8 @@ jobs:
           source "$GITHUB_WORKSPACE/.github/config/versions.env"
           [[ "$BRANCH" == "$SAMSUNG_KERNEL_BRANCH" && "$KERNEL_VER" == "6.6" ]] || { echo "::error::The Sultan patch set is restricted to the Galaxy S25 SM-S931B / One UI 8 / GKI 6.6 target."; exit 1; }
           echo "Kernel patches revision: $KERNEL_PATCHES_COMMIT"
-
-          declare -A PATCH_TARGETS=(
-            ["fair_6.6.patch"]="kernel/sched/fair.c kernel/sched/sched-pelt.h"
-            ["rcu_unbound_6.6.patch"]="kernel/rcu/tree.c"
-            ["kernfs_stackbuf_6.6.patch"]="fs/kernfs/file.c"
-          )
+          cd "$COMMON"
+          echo "Applying Sultan patches from kernel source root: $PWD"
 
           for patch_name in fair_6.6.patch rcu_unbound_6.6.patch kernfs_stackbuf_6.6.patch; do
             patch_file="$KERNEL_PATCHES/common/$patch_name"
