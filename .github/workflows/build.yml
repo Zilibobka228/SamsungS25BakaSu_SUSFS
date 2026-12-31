@@ -166,45 +166,52 @@ jobs:
       - name: Set Path Environment Variables
         uses: ./.github/actions/env-variables
 
-      - name: Correct and validate S25 build target metadata
+      - name: Validate native S25 One UI 9 build metadata
         if: env.BRANCH == 'SM-S931B-Oneui9'
         shell: bash
         run: |
           set -euo pipefail
           python3 - "$CONFIG/build_kernel_GKI.sh" <<'PY'
           from pathlib import Path
+          import re
           import sys
 
           path = Path(sys.argv[1])
           source = path.read_text()
-          broken = "export TARGET_BUILD_VARIANT= user"
-          fixed = "export TARGET_BUILD_VARIANT=user"
-          if source.count(broken) == 1:
-              source = source.replace(broken, fixed, 1)
-              print("Corrected TARGET_BUILD_VARIANT to user for the SM-S931B build.")
-          elif fixed in source and broken not in source:
-              print("TARGET_BUILD_VARIANT is already correct.")
-          else:
-              raise SystemExit("Unexpected TARGET_BUILD_VARIANT line in build_kernel_GKI.sh; refusing an unsafe edit.")
-
-          # prepare_vendor.sh accepts [KERNEL_TARGET [KERNEL_VARIANT [OUT_DIR]]].
-          # The upstream call passed "gki" as OUT_DIR, so the post-build stage
-          # searched gki/dist/Image instead of the generated kernel output.
-          wrong_call = "./build/android/prepare_vendor.sh ${CHIPSET_NAME} ${TARGET_PRODUCT} gki"
-          correct_call = './build/android/prepare_vendor.sh "' + "${CHIPSET_NAME}" + '" "' + "${TARGET_PRODUCT}" + '"'
-          if source.count(wrong_call) == 1:
-              source = source.replace(wrong_call, correct_call, 1)
-              print("Removed the unintended third OUT_DIR argument from prepare_vendor.sh.")
-          elif correct_call in source and wrong_call not in source:
-              print("prepare_vendor.sh arguments are already correct.")
-          else:
-              raise SystemExit("Unexpected prepare_vendor.sh invocation; refusing an unsafe edit.")
-
-          path.write_text(source)
-          if "BUILD_TARGET=pa1q_eur_openx" not in source or "CHIPSET_NAME=sun" not in source:
-              raise SystemExit("The pinned build script does not match the expected SM-S931B platform.")
+          required = {
+              "device target": r"(?m)^BUILD_TARGET=pa1q_eur_openx$",
+              "chipset": r"(?m)^CHIPSET_NAME=sun$",
+              "kernel variant": r"(?m)^KERNEL_VARIANT=perf$",
+              "build variant": r"(?m)^export TARGET_BUILD_VARIANT=user$",
+              "kernel-only output": r"(?m)^export KERNEL_ONLY=1$",
+              "native prepare_vendor invocation": r"(?m)^RECOMPILE_KERNEL=1 ./kernel_platform/build/android/prepare_vendor\.sh \$\{CHIPSET_NAME\} \$\{KERNEL_VARIANT\}$",
+          }
+          for label, pattern in required.items():
+              if not re.search(pattern, source):
+                  raise SystemExit(f"Missing or unexpected {label} in upstream build_kernel_GKI.sh; refusing an unsafe edit.")
+          print("Verified the unmodified WildKernels SM-S931B One UI 9 build script and native prepare_vendor invocation.")
           PY
-          
+
+      - name: Snapshot upstream rejected patch fragments
+        if: env.BRANCH == 'SM-S931B-Oneui9'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$CONFIG" "$RUNNER_TEMP/upstream-rej-baseline.txt" <<'PY'
+          from pathlib import Path
+          import hashlib
+          import sys
+
+          root = Path(sys.argv[1])
+          output = Path(sys.argv[2])
+          records = []
+          for path in sorted(root.rglob("*.rej")):
+              digest = hashlib.sha256(path.read_bytes()).hexdigest()
+              records.append(f"{digest}  {path.relative_to(root).as_posix()}")
+          output.write_text("\\n".join(records) + ("\\n" if records else ""))
+          print(f"Recorded {len(records)} pre-existing upstream .rej file(s); later checks will fail only on new or modified rejects.")
+          PY
+
       - name: Extract all tar.xz files and delete them
         run: |
           cd "$CONFIG"
@@ -441,14 +448,37 @@ jobs:
             exit 0
           fi
 
-          mapfile -t REJS < <(find "$CONFIG_DIR" -type f -name '*.rej' -print)
-          REJ_COUNT=${#REJS[@]}
-          echo "Found $REJ_COUNT rejected patch fragment(s) under $CONFIG_DIR"
-          echo "REJ_COUNT=$REJ_COUNT" >> "$GITHUB_ENV"
-          if (( REJ_COUNT > 0 )); then
-            printf '::error::Rejected patch fragments:\n'
-            printf ' - %s\n' "${REJS[@]}"
-          fi
+          python3 - "$CONFIG_DIR" "$RUNNER_TEMP/upstream-rej-baseline.txt" <<'PY'
+          from pathlib import Path
+          import hashlib
+          import sys
+
+          root = Path(sys.argv[1])
+          baseline_file = Path(sys.argv[2])
+          baseline = {}
+          if baseline_file.exists():
+              for line in baseline_file.read_text().splitlines():
+                  if not line.strip():
+                      continue
+                  digest, relative = line.split("  ", 1)
+                  baseline[relative] = digest
+
+          rejected = []
+          for path in sorted(root.rglob("*.rej")):
+              relative = path.relative_to(root).as_posix()
+              digest = hashlib.sha256(path.read_bytes()).hexdigest()
+              if baseline.get(relative) != digest:
+                  rejected.append(relative)
+
+          print(f"Found {len(rejected)} new or modified rejected patch fragment(s).")
+          for item in rejected:
+              print(f" - {item}")
+          github_env = Path(__import__("os").environ["GITHUB_ENV"])
+          with github_env.open("a") as stream:
+              stream.write(f"REJ_COUNT={len(rejected)}\\n")
+          if rejected:
+              raise SystemExit(1)
+          PY
 
       - name: Fail build when any patch was rejected
         if: ${{ always() && env.REJ_COUNT != '0' }}
