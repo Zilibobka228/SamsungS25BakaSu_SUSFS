@@ -33,21 +33,51 @@ runs:
 
         python3 - BUILD.bazel <<'PY'
         from pathlib import Path
+        import re
         import sys
 
-        text = Path(sys.argv[1]).read_text()
-        for target in ('"kernel_aarch64": {', '"kernel_aarch64_16k": {'):
-            start = text.find(target)
+        path = Path(sys.argv[1])
+        source = path.read_text()
+        targets = ('"kernel_aarch64": {', '"kernel_aarch64_16k": {')
+        settings = ('kmi_symbol_list_strict_mode', 'trim_nonlisted_kmi')
+
+        for target in targets:
+            start = source.find(target)
             if start < 0:
                 raise SystemExit(f"Missing expected Bazel target: {target}")
-            end = text.find("\n    },", start)
+            end = source.find("\n    },", start)
             if end < 0:
                 raise SystemExit(f"Missing closing block for Bazel target: {target}")
-            block = text[start:end]
+
+            block = source[start:end]
+            for setting in settings:
+                pattern = re.compile(
+                    r'(?m)^([ \\t]*"' + re.escape(setting) + r'": )(True|False)(,?)
+
+        grep -q '^obj-y[[:space:]]*+=[[:space:]]*min_kdp\.o$' drivers/Makefile
+        for symbol in kdp_set_cred_non_rcu kdp_usecount_dec_and_test kdp_usecount_inc snd_soc_find_dai; do
+          grep -qxF "$symbol" "$SYMBOL_LIST"
+        done
+        echo "S25 minimal KDP shim is already present and now included in the kernel build."
+
+                )
+                matches = list(pattern.finditer(block))
+                if len(matches) != 1:
+                    raise SystemExit(
+                        f"Expected exactly one {setting} setting in {target}; "
+                        f"found {len(matches)}. Refusing an unsafe BUILD.bazel edit."
+                    )
+                block = pattern.sub(r'\\g<1>False\\g<3>', block, count=1)
+
             if '"kmi_symbol_list_strict_mode": False' not in block:
-                raise SystemExit(f"{target} must retain non-strict KMI symbol checking.")
+                raise SystemExit(f"Could not disable strict KMI checking in {target}.")
             if '"trim_nonlisted_kmi": False' not in block:
-                raise SystemExit(f"{target} must retain untrimmed additional KMI symbols.")
+                raise SystemExit(f"Could not preserve non-listed KMI symbols in {target}.")
+
+            source = source[:start] + block + source[end:]
+
+        path.write_text(source)
+        print("Disabled strict KMI symbol checking and symbol trimming for both S25 arm64 GKI targets.")
         PY
 
         grep -q '^obj-y[[:space:]]*+=[[:space:]]*min_kdp\.o$' drivers/Makefile
