@@ -83,8 +83,8 @@ jobs:
         run: |
           set -euo pipefail
           source "$GITHUB_WORKSPACE/.github/config/versions.env"
-          [[ "$BRANCH" == "$SAMSUNG_KERNEL_BRANCH" ]] || { echo "::error::Unsupported device branch: $BRANCH"; exit 1; }
-          [[ "$ANDROID_VER" == "android15" && "$KERNEL_VER" == "6.6" ]] || { echo "::error::SM-S931B One UI 8 requires the Android 15 / GKI 6.6 source family."; exit 1; }
+          [[ "$BRANCH" == "$SAMSUNG_KERNEL_BRANCH" || "$BRANCH" == "$SAMSUNG_KERNEL_BRANCH_ONEUI9" ]] || { echo "::error::Unsupported Galaxy S25 device branch: $BRANCH"; exit 1; }
+          [[ "$ANDROID_VER" == "android15" && "$KERNEL_VER" == "6.6" ]] || { echo "::error::SM-S931B One UI 9 (Android 17) uses the Galaxy S25 GKI 6.6 source family; android15-6.6 remains the available SUSFS patch family."; exit 1; }
           if [[ "${{ inputs.susfs }}" == "true" && "${{ inputs.ksun }}" != "true" ]]; then
             echo "::error::SUSFS inline hooks require BakaSU to be enabled."
             exit 1
@@ -205,6 +205,32 @@ jobs:
               raise SystemExit("The pinned build script does not match the expected SM-S931B platform.")
           PY
           
+      - name: Validate native S25 One UI 9 build metadata
+        if: env.BRANCH == 'SM-S931B-Oneui9'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$CONFIG/build_kernel_GKI.sh" <<'PY'
+          from pathlib import Path
+          import re
+          import sys
+
+          path = Path(sys.argv[1])
+          source = path.read_text()
+          required = {
+              "device target": r"(?m)^BUILD_TARGET=pa1q_eur_openx$",
+              "chipset": r"(?m)^CHIPSET_NAME=sun$",
+              "kernel variant": r"(?m)^KERNEL_VARIANT=perf$",
+              "build variant": r"(?m)^export TARGET_BUILD_VARIANT=user$",
+              "kernel-only output": r"(?m)^export KERNEL_ONLY=1$",
+              "native prepare_vendor invocation": r"(?m)^RECOMPILE_KERNEL=1 ./kernel_platform/build/android/prepare_vendor\.sh \$\{CHIPSET_NAME\} \$\{KERNEL_VARIANT\}$",
+          }
+          for label, pattern in required.items():
+              if not re.search(pattern, source):
+                  raise SystemExit(f"Missing or unexpected {label} in upstream build_kernel_GKI.sh; refusing an unsafe edit.")
+          print("Verified the unmodified WildKernels SM-S931B One UI 9 build script and native prepare_vendor invocation.")
+          PY
+
       - name: Extract all tar.xz files and delete them
         run: |
           cd "$CONFIG"
@@ -214,6 +240,57 @@ jobs:
             tar -xf "$file"
             rm "$file"
           done
+
+      - name: Verify Samsung KDP compatibility stub is preserved
+        if: env.BRANCH == 'SM-S931B-Oneui9'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$COMMON/drivers/min_kdp.c" <<'PY'
+          from pathlib import Path
+          import sys
+
+          path = Path(sys.argv[1])
+          if not path.is_file():
+              raise SystemExit("WildKernels S25 One UI 9 KDP compatibility source drivers/min_kdp.c is missing.")
+
+          source = path.read_text()
+          required = (
+              "void kdp_usecount_inc(struct cred *cred)",
+              "unsigned int kdp_usecount_dec_and_test(struct cred *cred)",
+              "void kdp_set_cred_non_rcu(struct cred *cred, int val)",
+          )
+          missing = [symbol for symbol in required if symbol not in source]
+          if missing:
+              raise SystemExit("WildKernels KDP compatibility stub differs from expected implementation: " + ", ".join(missing))
+
+          # The S25 One UI 9 upstream implementation is a compatibility stub,
+          # not the full KDP protection implementation. Do not silently
+          # replace it with another implementation during integration.
+          if "kdp_enable_protection" in source or "kdp_register" in source:
+              raise SystemExit("Unexpected active KDP protection implementation found in min_kdp.c.")
+          print("Verified WildKernels' S25 One UI 9 KDP compatibility stub is present and unchanged by integration steps.")
+          PY
+
+      - name: Snapshot upstream rejected patch fragments
+        if: env.BRANCH == 'SM-S931B-Oneui9'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$CONFIG" "$RUNNER_TEMP/upstream-rej-baseline.txt" <<'PY'
+          from pathlib import Path
+          import hashlib
+          import sys
+
+          root = Path(sys.argv[1])
+          output = Path(sys.argv[2])
+          records = []
+          for path in sorted(root.rglob("*.rej")):
+              digest = hashlib.sha256(path.read_bytes()).hexdigest()
+              records.append(f"{digest}  {path.relative_to(root).as_posix()}")
+          output.write_text("\n".join(records) + ("\n" if records else ""))
+          print(f"Recorded {len(records)} pre-existing upstream .rej file(s); later checks will fail only on new or modified rejects.")
+          PY
 
       - name: Add BakaSU
         if: inputs.ksun
@@ -229,7 +306,7 @@ jobs:
         uses: ./.github/actions/susfs-patches
 
       - name: Fix S25 Wi-Fi and Bluetooth KDP compatibility
-        if: env.BRANCH == 'SM-S931B-Oneui8' && env.KERNEL_VER == '6.6'
+        if: env.BRANCH == 'SM-S931B-Oneui9' && env.KERNEL_VER == '6.6'
         uses: ./.github/actions/6.6-fix
 
       - name: Add latest Original NoMount dev branch
@@ -297,7 +374,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           source "$GITHUB_WORKSPACE/.github/config/versions.env"
-          [[ "$BRANCH" == "$SAMSUNG_KERNEL_BRANCH" && "$KERNEL_VER" == "6.6" ]] || { echo "::error::The Sultan patch set is restricted to the Galaxy S25 SM-S931B / One UI 8 / GKI 6.6 target."; exit 1; }
+          [[ "$BRANCH" == "$SAMSUNG_KERNEL_BRANCH_ONEUI9" && "$KERNEL_VER" == "6.6" ]] || { echo "::error::The Sultan patch set is restricted to the Galaxy S25 SM-S931B / One UI 9 / Android 17 / GKI 6.6 target."; exit 1; }
           echo "Kernel patches revision: $KERNEL_PATCHES_COMMIT"
           cd "$COMMON"
           echo "Applying Sultan patches from kernel source root: $PWD"
@@ -441,14 +518,37 @@ jobs:
             exit 0
           fi
 
-          mapfile -t REJS < <(find "$CONFIG_DIR" -type f -name '*.rej' -print)
-          REJ_COUNT=${#REJS[@]}
-          echo "Found $REJ_COUNT rejected patch fragment(s) under $CONFIG_DIR"
-          echo "REJ_COUNT=$REJ_COUNT" >> "$GITHUB_ENV"
-          if (( REJ_COUNT > 0 )); then
-            printf '::error::Rejected patch fragments:\n'
-            printf ' - %s\n' "${REJS[@]}"
-          fi
+          python3 - "$CONFIG_DIR" "$RUNNER_TEMP/upstream-rej-baseline.txt" <<'PY'
+          from pathlib import Path
+          import hashlib
+          import sys
+
+          root = Path(sys.argv[1])
+          baseline_file = Path(sys.argv[2])
+          baseline = {}
+          if baseline_file.exists():
+              for line in baseline_file.read_text().splitlines():
+                  if not line.strip():
+                      continue
+                  digest, relative = line.split("  ", 1)
+                  baseline[relative] = digest
+
+          rejected = []
+          for path in sorted(root.rglob("*.rej")):
+              relative = path.relative_to(root).as_posix()
+              digest = hashlib.sha256(path.read_bytes()).hexdigest()
+              if baseline.get(relative) != digest:
+                  rejected.append(relative)
+
+          print(f"Found {len(rejected)} new or modified rejected patch fragment(s).")
+          for item in rejected:
+              print(f" - {item}")
+          github_env = Path(__import__("os").environ["GITHUB_ENV"])
+          with github_env.open("a") as stream:
+              stream.write(f"REJ_COUNT={len(rejected)}\n")
+          if rejected:
+              raise SystemExit(1)
+          PY
 
       - name: Fail build when any patch was rejected
         if: ${{ always() && env.REJ_COUNT != '0' }}
