@@ -94,24 +94,6 @@ jobs:
             exit 1
           fi
 
-          if [[ "${{ inputs.sultan_fair }}" == "true" ]]; then
-            for option in susfs bbg unicodefix nomount ksun droidspace ntsync bbrv3 ipv6_nat optimization ttl; do
-              value="${{ inputs.susfs }}"
-              case "$option" in
-                bbg) value="${{ inputs.bbg }}" ;;
-                unicodefix) value="${{ inputs.unicodefix }}" ;;
-                nomount) value="${{ inputs.nomount }}" ;;
-                ksun) value="${{ inputs.ksun }}" ;;
-                droidspace) value="${{ inputs.droidspace }}" ;;
-                ntsync) value="${{ inputs.ntsync }}" ;;
-                bbrv3) value="${{ inputs.bbrv3 }}" ;;
-                ipv6_nat) value="${{ inputs.ipv6_nat }}" ;;
-                optimization) value="${{ inputs.optimization }}" ;;
-                ttl) value="${{ inputs.ttl }}" ;;
-              esac
-              [[ "$value" == "true" ]] || { echo "::error::Sultan S25 patch-set builds require the user's full optimization set; $option is disabled."; exit 1; }
-            done
-          fi
 
       - name: Store LTO as env variable
         run: |
