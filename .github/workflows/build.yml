@@ -317,6 +317,54 @@ jobs:
           done
           echo "All three Sultan patches applied successfully."
 
+          # The Sultan Fair 6.6 hunk removes the only use of env->sd in
+          # need_active_balance(), but leaves its local declaration behind.
+          # Remove only that now-unused declaration, with strict source checks.
+          python3 - "$COMMON/kernel/sched/fair.c" <<'PY'
+          from pathlib import Path
+          import re
+          import sys
+
+          path = Path(sys.argv[1])
+          source = path.read_text()
+          signature = re.search(r"\bneed_active_balance\s*\([^;]*?\)\s*\{", source, re.S)
+          if not signature:
+              raise SystemExit("need_active_balance() was not found; refusing an unsafe compatibility edit.")
+
+          brace = source.find("{", signature.start())
+          depth = 0
+          end = None
+          for index in range(brace, len(source)):
+              if source[index] == "{":
+                  depth += 1
+              elif source[index] == "}":
+                  depth -= 1
+                  if depth == 0:
+                      end = index + 1
+                      break
+          if end is None:
+              raise SystemExit("Could not determine need_active_balance() boundaries.")
+
+          function = source[signature.start():end]
+          declaration = re.compile(r"(?m)^[ \t]*struct sched_domain \*sd = env->sd;[ \t]*\n")
+          matches = list(declaration.finditer(function))
+          if len(matches) != 1:
+              raise SystemExit(
+                  "Expected exactly one stale sd declaration inside need_active_balance(), "
+                  f"found {len(matches)}; refusing to edit."
+              )
+
+          fixed_function = declaration.sub("", function, count=1)
+          if re.search(r"\bsd\b", fixed_function):
+              raise SystemExit("need_active_balance() still references sd; refusing to remove the declaration.")
+
+          fixed_source = source[:signature.start()] + fixed_function + source[end:]
+          path.write_text(fixed_source)
+          print("Removed the single unused sd declaration from need_active_balance(); Sultan Fair logic and other patches are unchanged.")
+          PY
+          git diff --check -- kernel/sched/fair.c
+          echo "All three Sultan patches applied; Fair 6.6 unused-declaration compatibility fix verified."
+
       - name: Apply device performance configuration (independent of root)
         uses: ./.github/actions/performance-config
 
