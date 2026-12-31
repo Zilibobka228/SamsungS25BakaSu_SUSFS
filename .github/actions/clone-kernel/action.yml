@@ -1,5 +1,5 @@
 name: Download Samsung kernel source
-description: fetch the latest Galaxy S25 SM-S931B One UI 8 kernel revision
+description: fetch the latest Galaxy S25 SM-S931B One UI 9 kernel revision
 
 runs:
   using: composite
