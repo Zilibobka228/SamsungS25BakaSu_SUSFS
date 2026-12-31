@@ -42,7 +42,7 @@ runs:
           chmod +x build_kernel_GKI.sh
           sed -i '1a set -eo pipefail' build_kernel_GKI.sh
           env "${BUILD_ENV[@]}" ./build_kernel_GKI.sh
-        elif [[ "$BRANCH" == "SM-S931B-Oneui8" ]]; then
+        elif [[ "$BRANCH" == "SM-S931B-Oneui8" || "$BRANCH" == "SM-S931B-Oneui9" ]]; then
           test -f build_kernel_GKI.sh
           chmod +x build_kernel_GKI.sh
           sed -i '1a set -eo pipefail' build_kernel_GKI.sh
@@ -53,7 +53,7 @@ runs:
           # The AnyKernel3 preparation step is the authoritative gate: it
           # must locate a non-empty Image, otherwise packaging still fails.
           if ! env "${BUILD_ENV[@]}" ./build_kernel_GKI.sh; then
-            echo "::warning::Samsung build wrapper returned non-zero; continuing to the S25 Image discovery/validation step, as in WildKernels Samsung."
+            echo "::warning::Samsung build wrapper returned non-zero; continuing to the S25 Image discovery/validation step, as in the WildKernels Samsung build flow."
           fi
 
           if [[ -f build.log ]] && grep -Eq 'KMI or sublevel mismatch|Unrecognized kernel release' build.log; then
