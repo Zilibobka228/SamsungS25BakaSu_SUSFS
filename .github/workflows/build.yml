@@ -202,6 +202,37 @@ jobs:
             rm "$file"
           done
 
+      - name: Verify Samsung KDP compatibility stub is preserved
+        if: env.BRANCH == 'SM-S931B-Oneui9'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$COMMON/drivers/min_kdp.c" <<'PY'
+          from pathlib import Path
+          import sys
+
+          path = Path(sys.argv[1])
+          if not path.is_file():
+              raise SystemExit("WildKernels S25 One UI 9 KDP compatibility source drivers/min_kdp.c is missing.")
+
+          source = path.read_text()
+          required = (
+              "void kdp_usecount_inc(struct cred *cred)",
+              "unsigned int kdp_usecount_dec_and_test(struct cred *cred)",
+              "void kdp_set_cred_non_rcu(struct cred *cred, int val)",
+          )
+          missing = [symbol for symbol in required if symbol not in source]
+          if missing:
+              raise SystemExit("WildKernels KDP compatibility stub differs from expected implementation: " + ", ".join(missing))
+
+          # The S25 One UI 9 upstream implementation is a compatibility stub,
+          # not the full KDP protection implementation. Do not silently
+          # replace it with another implementation during integration.
+          if "kdp_enable_protection" in source or "kdp_register" in source:
+              raise SystemExit("Unexpected active KDP protection implementation found in min_kdp.c.")
+          print("Verified WildKernels' S25 One UI 9 KDP compatibility stub is present and unchanged by integration steps.")
+          PY
+
       - name: Snapshot upstream rejected patch fragments
         if: env.BRANCH == 'SM-S931B-Oneui9'
         shell: bash
