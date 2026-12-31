@@ -355,7 +355,7 @@ jobs:
         if: inputs.ksun && inputs.bakasu_branch == 'dev'
         run: echo "FILE_NAME=${FILE_NAME}-BakaSU-dev" >> $GITHUB_ENV
 
-      - name: Mark Sultan Fair + PELT test artifact
+      - name: Mark Sultan three-patch test artifact
         if: inputs.sultan_fair
         run: echo "FILE_NAME=${FILE_NAME}-Sultan-FairPELT-RCU-Kernfs" >> "$GITHUB_ENV"
 
