@@ -109,6 +109,11 @@ runs:
             for line in baseline_file.read_text().splitlines():
                 if line.strip():
                     digest, relative = line.split("  ", 1)
+                    # Baseline paths are relative to CONFIG, while this action
+                    # scans from kernel_platform/common. Normalize to COMMON.
+                    prefix = "kernel_platform/common/"
+                    if relative.startswith(prefix):
+                        relative = relative[len(prefix):]
                     baseline[relative] = digest
         source_path = root / "fs/namei.c"
         reject_path = root / "fs/namei.c.rej"
@@ -166,6 +171,11 @@ runs:
         reject_path.unlink()
         print("Applied the rejected SUSFS OPEN_REDIRECT block after Samsung's DEFEX-aware path_openat() loop.")
         PY
+          fallback_status=$?
+          if (( fallback_status != 0 )); then
+            echo "::error::SUSFS compatibility fallback failed; refusing to continue with incomplete SUSFS."
+            exit "$fallback_status"
+          fi
         fi
 
         rm -f "$SUSFS_PATCH"
