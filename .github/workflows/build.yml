@@ -94,6 +94,25 @@ jobs:
             exit 1
           fi
 
+          if [[ "${{ inputs.sultan_fair }}" == "true" ]]; then
+            for option in susfs bbg unicodefix nomount ksun droidspace ntsync bbrv3 ipv6_nat optimization ttl; do
+              value="${{ inputs.susfs }}"
+              case "$option" in
+                bbg) value="${{ inputs.bbg }}" ;;
+                unicodefix) value="${{ inputs.unicodefix }}" ;;
+                nomount) value="${{ inputs.nomount }}" ;;
+                ksun) value="${{ inputs.ksun }}" ;;
+                droidspace) value="${{ inputs.droidspace }}" ;;
+                ntsync) value="${{ inputs.ntsync }}" ;;
+                bbrv3) value="${{ inputs.bbrv3 }}" ;;
+                ipv6_nat) value="${{ inputs.ipv6_nat }}" ;;
+                optimization) value="${{ inputs.optimization }}" ;;
+                ttl) value="${{ inputs.ttl }}" ;;
+              esac
+              [[ "$value" == "true" ]] || { echo "::error::Sultan S25 patch-set builds require the user's full optimization set; $option is disabled."; exit 1; }
+            done
+          fi
+
       - name: Store LTO as env variable
         run: |
          if [[ $KERNEL_VER != 6.6 ]]; then
@@ -272,21 +291,35 @@ jobs:
         if: inputs.optimization && !startsWith(env.BRANCH, 'SM-S711')
         uses: ./.github/actions/optimization
 
-      - name: Apply Sultan Fair + PELT optimizations (Android 15 / GKI 6.6)
+      - name: Apply Sultan Fair + PELT, RCU Unbound and Kernfs Stack Buffer patches
         if: inputs.sultan_fair
         shell: bash
         run: |
           set -Eeuo pipefail
           source "$GITHUB_WORKSPACE/.github/config/versions.env"
-          [[ "$BRANCH" == "$SAMSUNG_KERNEL_BRANCH" && "$KERNEL_VER" == "6.6" ]] || { echo "::error::Sultan Fair + PELT patch is restricted to the S25 Android 15 / GKI 6.6 target."; exit 1; }
-          PATCH_FILE="$KERNEL_PATCHES/common/fair_6.6.patch"
-          [[ -s "$PATCH_FILE" ]] || { echo "::error::Missing Sultan Fair + PELT patch: $PATCH_FILE"; exit 1; }
+          [[ "$BRANCH" == "$SAMSUNG_KERNEL_BRANCH" && "$KERNEL_VER" == "6.6" ]] || { echo "::error::The Sultan patch set is restricted to the Galaxy S25 SM-S931B / One UI 8 / GKI 6.6 target."; exit 1; }
           echo "Kernel patches revision: $KERNEL_PATCHES_COMMIT"
-          echo "Checking Sultan Fair + PELT patch applicability..."
-          patch --dry-run -p1 --batch --forward < "$PATCH_FILE"
-          patch -p1 --batch --forward < "$PATCH_FILE"
-          git diff --check -- kernel/sched/fair.c kernel/sched/sched-pelt.h
-          echo "Sultan Fair + PELT patch applied successfully."
+
+          declare -A PATCH_TARGETS=(
+            ["fair_6.6.patch"]="kernel/sched/fair.c kernel/sched/sched-pelt.h"
+            ["rcu_unbound_6.6.patch"]="kernel/rcu/tree.c"
+            ["kernfs_stackbuf_6.6.patch"]="fs/kernfs/file.c"
+          )
+
+          for patch_name in fair_6.6.patch rcu_unbound_6.6.patch kernfs_stackbuf_6.6.patch; do
+            patch_file="$KERNEL_PATCHES/common/$patch_name"
+            [[ -s "$patch_file" ]] || { echo "::error::Required patch is missing: $patch_file"; exit 1; }
+            echo "Checking required patch: $patch_name"
+            patch --dry-run -p1 --batch --forward < "$patch_file"
+            echo "Applying required patch: $patch_name"
+            patch -p1 --batch --forward < "$patch_file"
+            case "$patch_name" in
+              fair_6.6.patch) git diff --check -- kernel/sched/fair.c kernel/sched/sched-pelt.h ;;
+              rcu_unbound_6.6.patch) git diff --check -- kernel/rcu/tree.c ;;
+              kernfs_stackbuf_6.6.patch) git diff --check -- fs/kernfs/file.c ;;
+            esac
+          done
+          echo "All three Sultan patches applied successfully."
 
       - name: Apply device performance configuration (independent of root)
         uses: ./.github/actions/performance-config
@@ -324,7 +357,7 @@ jobs:
 
       - name: Mark Sultan Fair + PELT test artifact
         if: inputs.sultan_fair
-        run: echo "FILE_NAME=${FILE_NAME}-SultanFairPELT" >> "$GITHUB_ENV"
+        run: echo "FILE_NAME=${FILE_NAME}-Sultan-FairPELT-RCU-Kernfs" >> "$GITHUB_ENV"
 
       - name: Resolve final artifact name
         id: artifact_name
