@@ -83,8 +83,9 @@ runs:
         set -euo pipefail
         cd "$COMMON"
         SUSFS_PATCH="50_add_susfs_in_gki-$ANDROID_VER-$KERNEL_VER.patch"
-        patch_status=0
-        if ! patch -p1 --batch --forward < "$SUSFS_PATCH"; then
+        if patch -p1 --batch --forward < "$SUSFS_PATCH"; then
+          patch_status=0
+        else
           patch_status=$?
         fi
 
