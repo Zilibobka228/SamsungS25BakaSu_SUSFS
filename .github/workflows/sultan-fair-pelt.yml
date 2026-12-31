@@ -6,6 +6,78 @@ permissions:
 
 on:
   workflow_dispatch:
+    inputs:
+      release_type:
+        description: "Choose output type"
+        required: true
+        type: choice
+        options:
+          - Actions
+          - Pre-Release
+          - Release
+        default: Actions
+      lto:
+        description: "LTO (GKI 6.6 uses the source default)"
+        required: true
+        type: choice
+        options:
+          - default
+        default: default
+      ksun:
+        description: "Build with BakaSU"
+        required: false
+        default: true
+        type: boolean
+      susfs:
+        description: "Build with SUSFS inline hooks"
+        required: false
+        type: boolean
+        default: true
+      nomount:
+        description: "Build with the latest Original NoMount dev branch"
+        required: false
+        type: boolean
+        default: true
+      bbg:
+        description: "Baseband Guard"
+        required: false
+        type: boolean
+        default: true
+      unicodefix:
+        description: "Unicode path fix"
+        required: false
+        type: boolean
+        default: true
+      droidspace:
+        description: "DroidSpaces support"
+        required: false
+        type: boolean
+        default: true
+      ntsync:
+        description: "NTSync support"
+        required: false
+        type: boolean
+        default: true
+      bbrv3:
+        description: "BBRv3 networking support"
+        required: false
+        type: boolean
+        default: true
+      ipv6_nat:
+        description: "IPSet and IPv6 NAT"
+        required: false
+        type: boolean
+        default: true
+      optimization:
+        description: "Device-compatible kernel patch set"
+        required: false
+        type: boolean
+        default: true
+      ttl:
+        description: "TTL target support"
+        required: false
+        type: boolean
+        default: true
 
 jobs:
   build-s931b-sultan-fair:
@@ -16,16 +88,136 @@ jobs:
       build_type: "Bazel"
       bakasu_branch: "main"
       bakasu_commit: ""
-      susfs: true
-      bbg: true
-      unicodefix: true
-      nomount: true
-      ksun: true
-      droidspace: true
-      ntsync: true
-      bbrv3: true
-      ipv6_nat: true
-      optimization: true
-      ttl: true
+      susfs: ${{ inputs.susfs }}
+      bbg: ${{ inputs.bbg }}
+      unicodefix: ${{ inputs.unicodefix }}
+      nomount: ${{ inputs.nomount }}
+      ksun: ${{ inputs.ksun }}
+      droidspace: ${{ inputs.droidspace }}
+      ntsync: ${{ inputs.ntsync }}
+      bbrv3: ${{ inputs.bbrv3 }}
+      ipv6_nat: ${{ inputs.ipv6_nat }}
+      optimization: ${{ inputs.optimization }}
+      ttl: ${{ inputs.ttl }}
       sultan_fair: true
-      lto: "default"
+      lto: ${{ inputs.lto }}
+
+  release:
+    if: inputs.release_type != 'Actions'
+    needs: build-s931b-sultan-fair
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_NAME: "Samsung Galaxy S25 SM-S931B | BakaSU + Sultan Fair"
+      SULTAN_PATCHES_ENABLED: "true"
+      BAKASU_ENABLED: ${{ inputs.ksun }}
+      SUSFS_ENABLED: ${{ inputs.susfs }}
+      NOMOUNT_ENABLED: ${{ inputs.nomount }}
+      BBG_ENABLED: ${{ inputs.bbg }}
+      UNICODE_ENABLED: ${{ inputs.unicodefix }}
+      DROIDSPACES_ENABLED: ${{ inputs.droidspace }}
+      NTSYNC_ENABLED: ${{ inputs.ntsync }}
+      BBRV3_ENABLED: ${{ inputs.bbrv3 }}
+      IPV6_NAT_ENABLED: ${{ inputs.ipv6_nat }}
+      OPTIMIZATION_ENABLED: ${{ inputs.optimization }}
+      TTL_ENABLED: ${{ inputs.ttl }}
+      LTO_MODE: ${{ inputs.lto }}
+    steps:
+      - name: Generate release tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          latest_tag="$(gh api "repos/$GITHUB_REPOSITORY/tags" --jq '.[0].name // empty' 2>/dev/null || true)"
+          if [[ -z "$latest_tag" ]]; then
+            latest_tag="v2.4.0-r0"
+          fi
+          new_tag="$(awk -F'-r' '{suffix=$2; if (suffix !~ /^[0-9]+$/) suffix=0; suffix++; printf "%s-r%d", $1, suffix}' <<< "$latest_tag")"
+          echo "NEW_TAG=$new_tag" >> "$GITHUB_ENV"
+          echo "Creating release $new_tag"
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          path: ./downloaded-artifacts
+          pattern: "*"
+
+      - name: Prepare release description
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "# Samsung Galaxy S25 (SM-S931B)"
+            echo
+            echo "Custom kernel for the Samsung Galaxy S25, One UI 8 / Android 16, Linux 6.6."
+            echo
+            echo "> Flash only on the exact supported model and firmware family. Keep a stock boot image and a recovery path."
+            echo
+            echo "## Included components"
+            if [[ "$SULTAN_PATCHES_ENABLED" == "true" ]]; then echo "- Sultan Fair + PELT, RCU Unbound and Kernfs Stack Buffer patches"; fi
+            if [[ "$BAKASU_ENABLED" == "true" ]]; then echo "- BakaSU (built-in kernel root)"; fi
+            if [[ "$SUSFS_ENABLED" == "true" ]]; then echo "- SUSFS inline hooks"; fi
+            if [[ "$NOMOUNT_ENABLED" == "true" ]]; then echo "- Original NoMount dev kernel integration (userspace metamodule is not included)"; fi
+            if [[ "$BBG_ENABLED" == "true" ]]; then echo "- Baseband Guard"; fi
+            if [[ "$UNICODE_ENABLED" == "true" ]]; then echo "- Unicode path fix"; fi
+            if [[ "$DROIDSPACES_ENABLED" == "true" ]]; then echo "- DroidSpaces kernel support"; fi
+            if [[ "$NTSYNC_ENABLED" == "true" ]]; then echo "- NTSync"; fi
+            if [[ "$BBRV3_ENABLED" == "true" ]]; then echo "- BBRv3 and related queue disciplines"; fi
+            if [[ "$IPV6_NAT_ENABLED" == "true" ]]; then echo "- IPSet and IPv6 NAT"; fi
+            if [[ "$TTL_ENABLED" == "true" ]]; then echo "- TTL target support"; fi
+            if [[ "$OPTIMIZATION_ENABLED" == "true" ]]; then echo "- Device-compatible kernel patch set"; fi
+            echo
+            echo "LTO selection: $LTO_MODE (GKI 6.6 build uses the source default)."
+            echo
+            echo "## Installation"
+            echo "1. Confirm the device is SM-S931B and the firmware matches the One UI 8 build target."
+            echo "2. The only attached asset is the AnyKernel3 ZIP, containing the built kernel Image and selected kernel modifications."
+            echo "3. Keep a stock boot image and a recovery path before flashing."
+            if [[ "$NOMOUNT_ENABLED" == "true" ]]; then
+              echo "4. No separate NoMount userspace metamodule is included; NoMount kernel integration is built into the kernel."
+            fi
+          } > release_body.md
+
+      - name: Validate the AnyKernel3 artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          anykernel_dirs=(./downloaded-artifacts/*-AnyKernel3/)
+          if (( ${#anykernel_dirs[@]} != 1 )); then
+            echo "::error::Expected exactly one AnyKernel3 artifact; found ${#anykernel_dirs[@]}."
+            find ./downloaded-artifacts -type f -print || true
+            exit 1
+          fi
+          test -s "${anykernel_dirs[0]}/Image"
+          test -s "${anykernel_dirs[0]}/anykernel.sh"
+          echo "Validated one AnyKernel3 package containing Image and anykernel.sh."
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60
+        with:
+          tag_name: ${{ env.NEW_TAG }}
+          prerelease: ${{ inputs.release_type == 'Pre-Release' }}
+          name: ${{ env.RELEASE_NAME }}
+          body_path: release_body.md
+          draft: false
+
+      - name: Attach AnyKernel3 ZIP only
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          anykernel_dirs=(./downloaded-artifacts/*-AnyKernel3/)
+          if (( ${#anykernel_dirs[@]} != 1 )); then
+            echo "::error::Expected exactly one AnyKernel3 artifact."
+            exit 1
+          fi
+
+          anykernel_asset="$GITHUB_WORKSPACE/AnyKernel3.zip"
+          (
+            cd "${anykernel_dirs[0]}"
+            zip -qr -9 "$anykernel_asset" .
+          )
+          test -s "$anykernel_asset"
+          gh release upload "$NEW_TAG" "$anykernel_asset" --clobber
