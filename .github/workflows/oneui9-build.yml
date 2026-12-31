@@ -1,9 +1,6 @@
 name: Build Galaxy S25 One UI 9 kernel
 
 on:
-  push:
-    branches:
-      - oneui9-s25
   workflow_dispatch:
 
 concurrency:
