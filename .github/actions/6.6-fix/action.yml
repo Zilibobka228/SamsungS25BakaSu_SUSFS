@@ -1,10 +1,10 @@
 name: Verify S25 Wi-Fi and Bluetooth KDP compatibility
-description: ensure the source-provided minimal KDP shim is built and exported for SM-S931B vendor modules
+description: enable the source-provided minimal KDP shim and preserve its symbols for SM-S931B vendor modules
 
 runs:
   using: composite
   steps:
-    - name: Enable and validate the source-provided minimal KDP shim
+    - name: Enable minimal KDP shim and configure S25 GKI KMI handling
       shell: bash
       run: |
         set -euo pipefail
@@ -19,9 +19,9 @@ runs:
         test -f BUILD.bazel
         test -f drivers/Makefile
 
-        # This Samsung source revision already carries min_kdp.c and its ABI
-        # symbol records. Do not apply the older add_min_kdp.patch: it would
-        # duplicate entries in abi_gki_aarch64.stg.
+        # WildKernels' S25 source already contains the minimal Samsung KDP
+        # compatibility shim and its ABI records. Do not apply the older
+        # add_min_kdp.patch, which would duplicate those definitions.
         for symbol in kdp_set_cred_non_rcu kdp_usecount_dec_and_test kdp_usecount_inc snd_soc_find_dai; do
           grep -q "$symbol" "$ABI_STG"
           grep -qxF "$symbol" "$SYMBOL_LIST" || printf '%s\n' "$symbol" >> "$SYMBOL_LIST"
@@ -31,9 +31,12 @@ runs:
           printf '\nobj-y += min_kdp.o\n' >> drivers/Makefile
         fi
 
+        # WildKernels One UI 9 currently sets strict KMI checking and trimming
+        # to True. The extra Samsung KDP compatibility exports must remain
+        # available to the S25 vendor modules, so change only these two
+        # settings in both arm64 GKI targets. Fail closed on source drift.
         python3 - BUILD.bazel <<'PY'
         from pathlib import Path
-        import re
         import sys
 
         path = Path(sys.argv[1])
@@ -50,38 +53,42 @@ runs:
                 raise SystemExit(f"Missing closing block for Bazel target: {target}")
 
             block = source[start:end]
+            lines = block.splitlines()
             for setting in settings:
-                pattern = re.compile(
-                    r'(?m)^([ \\t]*"' + re.escape(setting) + r'": )(True|False)(,?)
-
-        grep -q '^obj-y[[:space:]]*+=[[:space:]]*min_kdp\.o$' drivers/Makefile
-        for symbol in kdp_set_cred_non_rcu kdp_usecount_dec_and_test kdp_usecount_inc snd_soc_find_dai; do
-          grep -qxF "$symbol" "$SYMBOL_LIST"
-        done
-        echo "S25 minimal KDP shim is already present and now included in the kernel build."
-
-                )
-                matches = list(pattern.finditer(block))
+                matches = [
+                    index for index, line in enumerate(lines)
+                    if line.strip().startswith(f'"{setting}":')
+                ]
                 if len(matches) != 1:
                     raise SystemExit(
                         f"Expected exactly one {setting} setting in {target}; "
                         f"found {len(matches)}. Refusing an unsafe BUILD.bazel edit."
                     )
-                block = pattern.sub(r'\\g<1>False\\g<3>', block, count=1)
 
+                index = matches[0]
+                prefix, raw_value = lines[index].split(":", 1)
+                value = raw_value.strip()
+                if value not in ("True", "True,", "False", "False,"):
+                    raise SystemExit(
+                        f"Unexpected {setting} value in {target}: {value!r}"
+                    )
+                comma = "," if value.endswith(",") else ""
+                lines[index] = f"{prefix}: False{comma}"
+
+            block = "\n".join(lines)
             if '"kmi_symbol_list_strict_mode": False' not in block:
-                raise SystemExit(f"Could not disable strict KMI checking in {target}.")
+                raise SystemExit(f"Strict KMI check was not disabled in {target}.")
             if '"trim_nonlisted_kmi": False' not in block:
-                raise SystemExit(f"Could not preserve non-listed KMI symbols in {target}.")
+                raise SystemExit(f"Non-listed KMI symbols are still trimmed in {target}.")
 
             source = source[:start] + block + source[end:]
 
         path.write_text(source)
-        print("Disabled strict KMI symbol checking and symbol trimming for both S25 arm64 GKI targets.")
+        print("Configured both S25 arm64 GKI targets for non-strict KMI checks without trimming non-listed vendor symbols.")
         PY
 
         grep -q '^obj-y[[:space:]]*+=[[:space:]]*min_kdp\.o$' drivers/Makefile
         for symbol in kdp_set_cred_non_rcu kdp_usecount_dec_and_test kdp_usecount_inc snd_soc_find_dai; do
           grep -qxF "$symbol" "$SYMBOL_LIST"
         done
-        echo "S25 minimal KDP shim is already present and now included in the kernel build."
+        echo "S25 minimal KDP shim is compiled and its vendor ABI symbols are preserved."
