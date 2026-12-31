@@ -74,6 +74,7 @@ runs:
             ANDROID_VERSION="android14"
             ;;
           6.6)
+            # SUSFS GKI family selector; One UI 9 firmware itself is Android 17.
             ANDROID_VERSION="android15"
             ;;
           *)
@@ -81,7 +82,7 @@ runs:
             ;;
         esac
 
-        echo "Android: $ANDROID_VERSION"
+        echo "SUSFS/GKI family: $ANDROID_VERSION"
         echo "Kernel: $KERNEL_VERSION"
 
         echo "ANDROID_VER=$ANDROID_VERSION" >> "$GITHUB_ENV"
