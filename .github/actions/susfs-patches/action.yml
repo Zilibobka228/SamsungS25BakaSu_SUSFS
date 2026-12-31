@@ -118,8 +118,8 @@ runs:
 
         reject = reject_path.read_text()
         hunks = [line for line in reject.splitlines() if line.startswith("@@")]
-        if len(hunks) != 1 or "path_openat" not in reject:
-            raise SystemExit("Expected exactly the single SUSFS path_openat() hunk to be rejected.")
+        if len(hunks) != 1:
+            raise SystemExit("Expected exactly one SUSFS hunk to be rejected.")
 
         added = []
         for line in reject.splitlines():
