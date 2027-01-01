@@ -516,12 +516,41 @@ jobs:
                   baseline[relative] = digest
 
           rejected = []
+          recognized_bazel_copies = []
           for path in sorted(root.rglob("*.rej")):
               relative = path.relative_to(root).as_posix()
               digest = hashlib.sha256(path.read_bytes()).hexdigest()
-              if baseline.get(relative) != digest:
-                  rejected.append(relative)
 
+              # Bazel stages source files under:
+              # bazel-cache/.../execroot/_main/<original source path>
+              # A pre-existing upstream .rej can therefore appear a second
+              # time under the sandbox path. Match it back to its original
+              # baseline path, requiring both an exact suffix and SHA-256.
+              if baseline.get(relative) == digest:
+                  continue
+
+              marker = "/execroot/_main/"
+              if marker in relative:
+                  staged_source_path = relative.split(marker, 1)[1]
+                  matches = [
+                      original_path
+                      for original_path in baseline
+                      if original_path.endswith(staged_source_path)
+                  ]
+                  if (
+                      len(matches) == 1
+                      and baseline[matches[0]] == digest
+                  ):
+                      recognized_bazel_copies.append(relative)
+                      continue
+
+              rejected.append(relative)
+
+          print(
+              "Recognized "
+              f"{len(recognized_bazel_copies)} unchanged upstream .rej copy/copies "
+              "inside Bazel sandboxes."
+          )
           print(f"Found {len(rejected)} new or modified rejected patch fragment(s).")
           for item in rejected:
               print(f" - {item}")
